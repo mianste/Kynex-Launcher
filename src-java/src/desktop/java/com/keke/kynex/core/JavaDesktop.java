@@ -69,6 +69,7 @@ public final class JavaDesktop {
     private final SchematicCatalog schematics = new SchematicCatalog(downloads, resources, resourceVersions);
     private final SchematicAppearance schematicAppearance = new SchematicAppearance(downloads);
     private final GameRuntimeInstaller runtimes = new GameRuntimeInstaller(downloads);
+    private final ToolboxDownloader toolboxDownloads = new ToolboxDownloader();
     private final Map<String, DesktopInstallTask> tasks = new ConcurrentHashMap<>();
     private final Map<String, Long> modScans = new ConcurrentHashMap<>();
     private final java.util.concurrent.atomic.AtomicLong scanSequence = new java.util.concurrent.atomic.AtomicLong();
@@ -99,7 +100,7 @@ public final class JavaDesktop {
     }
 
     public static void main(String[] args) throws Exception {
-        if (System.getProperty("http.maxConnections") == null) System.setProperty("http.maxConnections", "64");
+        if (System.getProperty("http.maxConnections") == null) System.setProperty("http.maxConnections", "128");
         if (args.length == 0 || args.length == 2 && "--verify".equals(args[0])) {
             Path application = Path.of(JavaDesktop.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent();
             boolean verification = args.length == 2;
@@ -248,6 +249,19 @@ public final class JavaDesktop {
                         });
                     } else if ("dispatch".equals(command) && "detect_games".equals(action)) {
                         display.asyncExec(() -> reply(browser, frontend, request, WindowsGames::scan));
+                    } else if ("dispatch".equals(command) && "toolbox_clipboard_text".equals(action)) {
+                        display.asyncExec(() -> reply(browser, frontend, request, () -> readClipboardText(display)));
+                    } else if ("dispatch".equals(command) && "toolbox_download_start".equals(action)) {
+                        JsonObject details = object(payload.get("payload"));
+                        serviceRequests.execute(() -> {
+                            String result = response(request, () -> toolboxDownloads.start(details, event -> {
+                                if (!display.isDisposed()) display.asyncExec(() -> {
+                                    if (!browser.isDisposed() && frontend.owns(browser.getUrl()))
+                                        browser.execute("window.kynexDesktopEvent('kynex-toolbox-download'," + IPC.toJson(event) + ")");
+                                });
+                            }));
+                            if (!display.isDisposed()) display.asyncExec(() -> send(browser, frontend, result));
+                        });
                     } else if ("dispatch".equals(command) && "ai_assistant_stream".equals(action)) {
                         serviceRequests.execute(() -> {
                             String result = response(request, () -> assistant.stream(object(payload.get("payload")), event -> display.asyncExec(() -> {
@@ -356,7 +370,10 @@ public final class JavaDesktop {
                                 "hydrate_pack_icons" -> iconRequests;
                             case "delete_resources", "import_resource", "import_resource_paths", "toggle_resource", "resource_move",
                                 "delete_instance", "ensure_loader_components" -> installs;
-                            case "ai_assistant", "ai_diagnose", "ai_test_connection", "ai_cancel", "voice_transcribe" -> serviceRequests;
+                            case "ai_assistant", "ai_diagnose", "ai_test_connection", "ai_cancel", "voice_transcribe",
+                                "toolbox_download_defaults", "toolbox_download_list", "toolbox_download_cancel",
+                                "toolbox_download_remove", "toolbox_download_open_folder",
+                                "memory_status", "memory_optimize" -> serviceRequests;
                             default -> requests;
                         };
                         queue.execute(() -> {
@@ -376,6 +393,7 @@ public final class JavaDesktop {
                     if (!display.readAndDispatch()) display.sleep();
                 }
             } finally {
+                toolboxDownloads.close();
                 tasks.values().forEach(DesktopInstallTask::cancel);
                 backgroundScans.shutdownNow();
                 serviceRequests.shutdownNow();
@@ -629,8 +647,28 @@ public final class JavaDesktop {
             }
             case "delete_instance" -> deleteInstance(selectedRoot(payload), payload);
             case "java" -> JavaRuntimes.scan(selectedRoot(payload), dataRoot);
+            case "toolbox_download_defaults" -> toolboxDownloads.defaults();
+            case "toolbox_download_list" -> toolboxDownloads.list();
+            case "toolbox_download_cancel" -> new JsonPrimitive(toolboxDownloads.cancel(required(payload, "id")));
+            case "toolbox_download_remove" -> new JsonPrimitive(toolboxDownloads.remove(required(payload, "id")));
+            case "toolbox_download_open_folder" -> {
+                WindowsShell.revealInExplorer(Path.of(required(payload, "path")));
+                yield new JsonPrimitive(true);
+            }
+            case "memory_status" -> WindowsMemory.status();
+            case "memory_optimize" -> WindowsMemory.optimize(payload);
             default -> throw new IllegalArgumentException("此功能尚未接入 Java");
         };
+    }
+
+    private static JsonPrimitive readClipboardText(Display display) {
+        var clipboard = new org.eclipse.swt.dnd.Clipboard(display);
+        try {
+            Object contents = clipboard.getContents(org.eclipse.swt.dnd.TextTransfer.getInstance());
+            return new JsonPrimitive(contents instanceof String value ? value : "");
+        } finally {
+            clipboard.dispose();
+        }
     }
 
     private Path selectedRoot(JsonObject payload) throws IOException {

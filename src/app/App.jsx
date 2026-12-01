@@ -50,7 +50,15 @@ import {
 } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useStore, guarded } from "../store";
-import { api, assetUrl, desktop, onProgress, pickFile } from "../lib/bridge";
+import {
+  api,
+  assetUrl,
+  desktop,
+  onProgress,
+  onToolboxDownload,
+  pickFile,
+} from "../lib/bridge";
+import { formatBytes } from "../lib/toolboxFormat";
 import { Home } from "../features/launch/Home";
 import { warmInstanceResources } from "../features/library/resourcePreviews";
 const Skin = lazy(() =>
@@ -294,6 +302,74 @@ export function App() {
       void api("show_main_window").catch((error) => s.notify(String(error)));
     }
   }, []);
+  useEffect(() => {
+    if (!desktop) return;
+    let live = true;
+    let stop;
+    const completedIds = new Set();
+    void onToolboxDownload((event) => {
+      if (!live || !event?.id) return;
+      if (event.status === "completed" && !completedIds.has(event.id)) {
+        completedIds.add(event.id);
+        useStore.getState().addCompletions([
+          {
+            id: `toolbox-download-${event.id}`,
+            title: "下载完成",
+            name: event.filename || "文件",
+            detail: event.savePath || "",
+          },
+        ]);
+      }
+    }).then((unlisten) => {
+      if (live) stop = unlisten;
+      else unlisten?.();
+    });
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, []);
+  useEffect(() => {
+    if (!desktop || !s.settings.autoMemoryOptimize) return;
+    let active = true;
+    let lastRun = 0;
+    const threshold = Math.min(
+      95,
+      Math.max(60, Number(s.settings.autoMemoryThreshold) || 85),
+    );
+    const check = async () => {
+      if (!active || Date.now() - lastRun < 180_000) return;
+      try {
+        const status = await api("memory_status");
+        if (!active || !status || status.loadPercent < threshold) return;
+        lastRun = Date.now();
+        const result = await api("memory_optimize", { mode: "standard" });
+        if (!active) return;
+        const released = Math.max(
+          result?.freedBytes || 0,
+          result?.workingSetFreedBytes || 0,
+        );
+        useStore.getState().addCompletions([
+          {
+            id: `memory-auto-${Date.now()}`,
+            title: "内存已自动清理",
+            name:
+              released >= 1024 * 1024
+                ? `腾出 ${formatBytes(released)}`
+                : "后台内存已整理",
+            detail: "",
+          },
+        ]);
+      } catch {
+        // Ignore transient status failures in background monitor.
+      }
+    };
+    const timer = window.setInterval(() => void check(), 45_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [s.settings.autoMemoryOptimize, s.settings.autoMemoryThreshold]);
   useEffect(() => {
     if (!desktop) return;
     let live = true;

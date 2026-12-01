@@ -25,6 +25,17 @@ final class WindowsShell {
 
     static String name() { return NAME; }
 
+    static void revealInExplorer(Path path) throws java.io.IOException {
+        Path normalized = path.toAbsolutePath().normalize();
+        if (Files.isRegularFile(normalized)) {
+            new ProcessBuilder("explorer.exe", "/select," + normalized).start();
+        } else {
+            Path dir = Files.isDirectory(normalized) ? normalized : normalized.getParent();
+            if (dir == null || !Files.isDirectory(dir)) throw new java.io.IOException("找不到目标文件或目录");
+            java.awt.Desktop.getDesktop().open(dir.toFile());
+        }
+    }
+
     static void applyIcon(Shell shell) { applyIcon(shell, EXECUTABLE); }
 
     static void applyIcon(Shell shell, String executable) {

@@ -53,7 +53,7 @@ export function DiagnosisResult({ event }) {
     <div aria-live="polite">
       <p>{event.reason}</p>
       {event.status === "analyzing" ? (
-        <p role="status">正在使用所选模型分析本次启动日志…</p>
+        <p role="status">正在帮你看这次的崩溃日志，稍等一下…</p>
       ) : event.error ? (
         <div className="notice error">{event.error}</div>
       ) : (

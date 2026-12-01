@@ -960,7 +960,7 @@ function Login() {
             </Field>
           )}
           <p className="muted">
-            <ShieldCheck size={14} /> 凭据只发送到上述 HTTPS 认证地址。
+            <ShieldCheck size={14} /> 账号密码只会发到上面填的登录地址。
           </p>
         </>
       )}
@@ -1137,7 +1137,7 @@ function RemoveAccount({ id }) {
     >
       <p>
         移除 {s.accounts.find((a) => a.id === id)?.name}{" "}
-        的本地账号记录及系统保存的登录凭据？游戏与存档会保留。
+        的登录记录？游戏和存档都会留着。
       </p>
     </Modal>
   );

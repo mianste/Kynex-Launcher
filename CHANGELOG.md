@@ -1,3 +1,9 @@
+# v2.3.0
+
+- 设置里新增百宝箱
+
+[下载 v2.3.0](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.3.0)
+
 # v2.2.4
 
 - 笔记本和台式机统一使用相同的界面布局，小屏幕按比例适配，功能入口与内容保持一致。

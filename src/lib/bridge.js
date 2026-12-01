@@ -101,6 +101,9 @@ export async function saveFile(defaultPath, filters) {
 export async function onProgress(fn) {
   return listen("kynex-progress", (e) => fn(e.payload));
 }
+export async function onToolboxDownload(fn) {
+  return listen("kynex-toolbox-download", (e) => fn(e.payload));
+}
 export async function external(url) {
   if (desktop) await api("open_url", { url });
   else window.open(url, "_blank", "noopener,noreferrer");

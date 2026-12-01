@@ -292,8 +292,8 @@ export function ExportPack({ id }) {
             </label>
             <p className="muted">
               {format === "mrpack" && !bundle
-                ? "按文件哈希确认 Modrinth 托管资源并生成下载清单，未识别的文件直接打包。"
-                : "直接包含所选模组和资源文件；Minecraft 本体与加载器仍按清单安装。"}
+                ? "Modrinth 上能直接下的模组会写进清单，别人导入时自动下；找不到的文件会直接打进包里。"
+                : "把选好的模组和文件直接装进压缩包里；游戏本体和加载器在导入时再自动装。"}
             </p>
             <p className="muted">
               地图、JEI

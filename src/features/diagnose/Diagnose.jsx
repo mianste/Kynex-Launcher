@@ -157,10 +157,9 @@ export function Diagnose({ showResult = true, onAnalyzed } = {}) {
           </Card>
           <Card>
             <AlertTriangle size={20} />
-            <h3>看最早的异常</h3>
+            <h3>先看最早的报错</h3>
             <p>
-              后续报错可能只是连锁反应。优先检查第一个 Caused by
-              和加载失败的模组。
+              后面的报错很多都是被前面带出来的，先看最上面第一个报错和加载失败的模组。
             </p>
           </Card>
         </aside>

@@ -1,0 +1,377 @@
+.toolbox-stack {
+  display: grid;
+  gap: 16px;
+}
+
+.toolbox-card {
+  display: grid;
+  gap: 16px;
+}
+
+.toolbox-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.toolbox-card-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.toolbox-card-title h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.toolbox-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text3);
+}
+
+.toolbox-preview-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, var(--warn) 42%, var(--line));
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  color: var(--text2);
+  font-size: 12px;
+}
+
+/* 内存优化区域 */
+.toolbox-memory-meter {
+  display: grid;
+  gap: 8px;
+}
+
+.toolbox-memory-meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbox-memory-meter-head strong {
+  font-size: 20px;
+  font-family: var(--mono);
+  color: var(--text);
+}
+
+.toolbox-memory-meter-head span {
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.toolbox-bar-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 65%, transparent);
+  overflow: hidden;
+}
+
+.toolbox-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 260ms ease, background-color 260ms ease;
+}
+
+.toolbox-bar-fill.tone-ok {
+  background: var(--ok);
+}
+
+.toolbox-bar-fill.tone-warn {
+  background: var(--warn);
+}
+
+.toolbox-bar-fill.tone-bad {
+  background: var(--bad);
+}
+
+.toolbox-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.toolbox-auto-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.toolbox-auto-label {
+  display: grid;
+  gap: 2px;
+}
+
+.toolbox-auto-label b {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.toolbox-auto-label span {
+  font-size: 12px;
+  color: var(--text3);
+}
+
+.toolbox-auto-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbox-metric {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--elev) 65%, transparent);
+  min-width: 0;
+}
+
+.toolbox-metric span {
+  font-size: 11px;
+  color: var(--text3);
+}
+
+.toolbox-metric strong {
+  font-size: 15px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbox-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 极速下载区域 */
+.toolbox-url-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbox-url-bar .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.toolbox-url-bar .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.toolbox-options-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+  gap: 12px;
+}
+
+.toolbox-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.toolbox-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.toolbox-field-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.toolbox-field-control .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.toolbox-field-control .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.toolbox-threads-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--elev) 50%, transparent);
+}
+
+.toolbox-threads-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.toolbox-threads-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.toolbox-thread-preset {
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--control-bg, transparent);
+  color: var(--text2);
+  font-size: 12px;
+  font-family: var(--mono);
+  cursor: pointer;
+}
+
+.toolbox-thread-preset:hover {
+  background: var(--control-hover, var(--elev));
+  color: var(--text);
+}
+
+.toolbox-thread-preset.on {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: var(--accent-low);
+  color: var(--text);
+}
+
+.toolbox-thread-input {
+  width: 64px !important;
+  text-align: center;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbox-error-text {
+  margin: 0;
+  font-size: 12px;
+  color: var(--bad);
+}
+
+.toolbox-task-list {
+  display: grid;
+  gap: 10px;
+}
+
+.toolbox-task-item {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--elev) 60%, transparent);
+}
+
+.toolbox-task-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.toolbox-task-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.toolbox-task-name strong {
+  font-size: 13px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbox-task-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.toolbox-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text2);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbox-task-path {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbox-empty {
+  padding: 16px 14px;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--line);
+  text-align: center;
+  font-size: 12px;
+  color: var(--text3);
+}
+
+@media (max-width: 820px) {
+  .toolbox-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .toolbox-metrics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .toolbox-options-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .toolbox-url-bar {
+    flex-wrap: wrap;
+  }
+}

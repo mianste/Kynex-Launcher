@@ -1,5 +1,6 @@
 import { ColorPalette } from "./ColorPalette";
 import { SettingsAction } from "./SettingsAction";
+import { Toolbox } from "./Toolbox";
 import { RELEASE } from "../../lib/release";
 import { effectiveUiOpacity } from "../../lib/appearance";
 import {
@@ -20,6 +21,7 @@ import {
   Info,
   Monitor,
   Moon,
+  Package,
   Palette,
   Rocket,
   RotateCcw,
@@ -115,6 +117,7 @@ export function Settings() {
     "Java 管理",
     "下载",
     "界面",
+    "百宝箱",
     "更新",
     "高级",
     "关于",
@@ -124,6 +127,7 @@ export function Settings() {
     "Java 管理": Coffee,
     下载: Download,
     界面: Palette,
+    百宝箱: Package,
     高级: SlidersHorizontal,
     关于: Info,
     更新: Download,
@@ -596,7 +600,7 @@ export function Settings() {
           {show("Java 管理") && (!q || "Java 管理".includes(q)) && (
             <Card>
               <div className="spread">
-                <h3>本机 Java 运行时</h3>
+                <h3>电脑里的 Java</h3>
                 <Button
                   busy={scanning}
                   onClick={() =>
@@ -654,10 +658,10 @@ export function Settings() {
               </p>
             </Card>
           )}
-          {show("下载") && (!q || "下载 来源 并发".includes(q)) && (
+          {show("下载") && (!q || "下载 来源 并发 线程 速度".includes(q)) && (
             <Card>
               <h3>下载</h3>
-              <Row title="游戏文件来源" hint="镜像下载失败时会改用官方地址。">
+              <Row title="游戏文件来源" hint="国内地址连不上时会自动换回官方地址。">
                 <OptionSelect
                   label="下载镜像来源"
                   value={s.settings.downloadSource}
@@ -669,13 +673,13 @@ export function Settings() {
                   options={[
                     {
                       value: "bmclapi",
-                      label: "国内镜像优先 · BMCLAPI",
-                      hint: "失败时自动回退 Mojang 官方源",
+                      label: "国内加速优先 · BMCLAPI",
+                      hint: "连不上时自动换回官方地址",
                     },
                     {
                       value: "official",
-                      label: "仅官方源",
-                      hint: "直连 Mojang，不经过镜像",
+                      label: "只用官方地址",
+                      hint: "直接连 Mojang，不走国内加速",
                     },
                   ]}
                 />
@@ -715,12 +719,12 @@ export function Settings() {
                 提供。模组搜索、微软授权和无法映射的文件仍使用各自官方服务。
               </p>
               <Row
-                title="下载并发"
-                hint="1–64 个文件同时处理，适用于游戏资源和整合包；推荐 16–32。"
+                title="同时下载数量"
+                hint="最多同时下 64 个文件，适合下游戏和整合包；一般选 16–32 就够快。"
               >
                 <div className="setting-control">
                   <Input
-                    aria-label="下载并发"
+                    aria-label="同时下载数量"
                     type="number"
                     min={1}
                     max={64}
@@ -747,7 +751,7 @@ export function Settings() {
                 </div>
               </Row>
               <p>
-                连接测速显示响应延迟；已有文件会先校验复用，未完成的文件会重新下载，并发数可在上方调整。
+                点「连接测速」能看哪边更快；已经下好的文件会直接用，没下完的会自动重下。
               </p>
             </Card>
           )}
@@ -1076,6 +1080,11 @@ export function Settings() {
                 </Card>
               </>
             )}
+          {show("百宝箱") &&
+            (!q ||
+              "百宝箱 工具 极速下载 多线程 下载 链接 粘贴 速度 线程 内存 清理 优化 释放 占用".includes(
+                q,
+              )) && <Toolbox />}
           {show("更新") &&
             (!q || "更新 自动 手动 检测 新版 启动器".includes(q)) && (
               <Card>
@@ -1152,7 +1161,7 @@ export function Settings() {
                 <SettingsAction
                   icon={<RotateCcw size={18} />}
                   title="恢复默认设置"
-                  description="重置界面与全局偏好，保留游戏实例和账号。"
+                  description="把界面和通用设置恢复成刚装好时的样子，游戏和账号都会留着。"
                 >
                   <Button
                     onClick={() => {

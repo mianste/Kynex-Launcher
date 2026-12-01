@@ -84,37 +84,37 @@ export function HotfixSettings() {
     );
   return (
     <section className="hotfix-settings">
-      <h3>小修复热更新</h3>
+      <h3>界面小修复</h3>
       <p>
-        界面、文案与前端逻辑可以通过签名补丁更新，不改启动器版本号；核心功能更新仍使用完整安装包。应用补丁会刷新界面。
+        只修界面和小问题时可以直接打补丁，不用重装整个启动器。装完会自动刷新一下界面。
       </p>
       <Row title="当前界面补丁">
         <Badge>
-          {status?.revision ? `修订 ${status.revision}` : "内置界面"}
+          {status?.revision ? `小修复 ${status.revision}` : "原版界面"}
         </Badge>
         <Button disabled={!desktop || busy} onClick={() => void check()}>
           检查小修复
         </Button>
         {status?.canRollback && (
           <Button disabled={busy || working} onClick={() => C("rollback")}>
-            回退界面补丁
+            撤回这次修复
           </Button>
         )}
       </Row>
       {status?.available && (
         <div className="notice">
-          <b>界面修订 {status.available.revision}</b>
+          <b>有新的小修复 {status.available.revision}</b>
           <p>{status.available.notes}</p>
           <Button primary disabled={busy || working} onClick={() => C("apply")}>
             应用修复
           </Button>
         </div>
       )}
-      {working && <p>请先等待当前任务结束，再应用或回退界面补丁。</p>}
+      {working && <p>请先等手头的下载或安装结束，再应用或撤回小修复。</p>}
       {message && <p role="status">{message}</p>}
       {confirm && (
         <Modal
-          title={confirm === "apply" ? "应用小修复" : "回退界面补丁"}
+          title={confirm === "apply" ? "应用小修复" : "撤回这次修复"}
           onClose={() => {
             if (!busy) C(null);
           }}
@@ -124,7 +124,7 @@ export function HotfixSettings() {
                 取消
               </Button>
               <Button primary disabled={busy} onClick={() => void apply()}>
-                {busy ? "正在校验…" : "确认并刷新界面"}
+                {busy ? "正在检查…" : "确认并刷新界面"}
               </Button>
             </>
           }
@@ -132,10 +132,10 @@ export function HotfixSettings() {
           <p>
             {confirm === "apply"
               ? status?.available?.notes
-              : "恢复到上一个界面补丁，没有上一补丁时使用内置界面。"}
+              : "退回上一个界面补丁，没有的话就恢复原版界面。"}
           </p>
           <p>
-            游戏实例、账号与设置会保留，当前未发送的助手输入会在刷新后清空。补丁签名或版本校验失败时不会应用；新界面加载失败会自动回退。
+            游戏、账号和设置都会留着，只是没发出去的聊天草稿会清空。如果补丁有问题，会自动退回原来的界面。
           </p>
         </Modal>
       )}
