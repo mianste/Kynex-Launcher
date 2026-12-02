@@ -210,7 +210,7 @@
     "src-java/src/test/java/com/keke/kynex/core/ReleaseSignatureTest.java": "20297d4919fbbf673d8530d32d780c15f0f277747f329799e759e257c90c7d5a",
     "src-java/src/test/java/com/keke/kynex/core/ResourceMigrationTest.java": "2b6fd5c1a69ec934994f8ee7f73ad051db13f77909d20c0e82ec6ee1298f84d5",
     "src-java/src/test/java/com/keke/kynex/core/SchematicMigrationTest.java": "bea56f5f1b4887b2823ff87caaaadea714f04ed0d60ca55751edbe29be100a1c",
-    "src-java/src/test/java/com/keke/kynex/core/ToolboxTest.java": "25b126e6df7b26f34d1e556ca8a62cec33932c036eb32b64f01f75f7ccf606e8",
+    "src-java/src/test/java/com/keke/kynex/core/ToolboxTest.java": "78a3a29a0fc18ecde240a7d41811b70a00b3b1352b258a2529baff63a6593335",
     "src-java/src/test/java/com/keke/kynex/core/UpdateRaceTest.java": "825925d7325843cde188c01822b1ef428163f20af0c61dd8afd68635c39fe810",
     "src-java/src/test/java/com/keke/kynex/core/WindowsShellIconTest.java": "d916d51577c62005f20a4a1a0d7a310d07f98a39a36f3ee925afdb7288fcdc1e",
     "src-java/src/test/java/com/keke/kynex/core/WindowsUpdateHandoffTest.java": "acdd066e82c471cfc9bda27e89aa0dde0eb2e657b060412aaf1d76f096139aa1",

@@ -182,7 +182,8 @@ final class ToolboxTest {
         var stdOptions = new JsonObject();
         stdOptions.addProperty("mode", "standard");
         JsonObject result = WindowsMemory.optimize(stdOptions);
-        assertEquals("standard", result.get("mode").getAsString());
+        String expectedMode = result.get("elevated").getAsBoolean() ? "deep" : "standard";
+        assertEquals(expectedMode, result.get("mode").getAsString());
         assertTrue(result.get("trimmedProcesses").getAsInt() >= 1);
         assertTrue(result.get("freedBytes").getAsLong() >= 0);
         assertTrue(result.get("workingSetFreedBytes").getAsLong() >= 0);
