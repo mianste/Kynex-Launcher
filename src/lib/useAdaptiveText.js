@@ -293,12 +293,10 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
           (rect) =>
             rect.width > 0 &&
             rect.height > 0 &&
-            rect.bottom >= box.top &&
-            rect.top <= box.bottom &&
             rect.right >= 0 &&
             rect.left <= viewportWidth &&
-            rect.bottom >= 0 &&
-            rect.top <= viewportHeight,
+            rect.bottom >= -240 &&
+            rect.top <= viewportHeight + 600,
         );
         if (!rects.length) continue;
         seen.add(node);
@@ -483,6 +481,11 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
     };
     const onAnimationEnd = (event) => {
       if (isIgnorableNode(event.target)) return;
+      if (
+        event.animationName === "kxl-card-enter" ||
+        event.animationName === "kxl-content-enter"
+      )
+        return;
       scheduleCoalesced();
     };
     app.addEventListener("kynex-appearance-preview", scheduleSync);
@@ -499,17 +502,12 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
     };
     window.addEventListener("resize", onResize, { passive: true });
     let scrollTimer = 0;
-    const idle = (callback) => {
-      const ric = window.requestIdleCallback;
-      if (ric) ric(callback, { timeout: 400 });
-      else window.setTimeout(callback, 120);
-    };
     const onScroll = () => {
       window.clearTimeout(scrollTimer);
-      scrollTimer = window.setTimeout(() => idle(update), 260);
+      scrollTimer = window.setTimeout(scheduleFrame, 80);
     };
     app.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    app.addEventListener("scrollend", scheduleCoalesced, { passive: true });
+    app.addEventListener("scrollend", scheduleFrame, { passive: true });
     const video = activeBackdrop.querySelector(".wallpaper-video");
     const interval = video
       ? window.setInterval(() => {
@@ -536,7 +534,7 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
       app.removeEventListener("animationend", onAnimationEnd);
       window.removeEventListener("resize", onResize);
       app.removeEventListener("scroll", onScroll, true);
-      app.removeEventListener("scrollend", scheduleCoalesced);
+      app.removeEventListener("scrollend", scheduleFrame);
     };
   }, [root, wallpaper, opacity, page, theme]);
 }

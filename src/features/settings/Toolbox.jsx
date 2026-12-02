@@ -29,6 +29,7 @@ import {
   memoryTone,
   validateDownloadUrl,
 } from "../../lib/toolboxFormat";
+import { useShallow } from "zustand/react/shallow";
 import { guarded, useStore } from "../../store";
 import "./toolbox.css";
 
@@ -62,7 +63,14 @@ function shouldDisplayTask(task) {
 }
 
 export function Toolbox() {
-  const s = useStore();
+  const s = useStore(
+    useShallow((state) => ({
+      settings: state.settings,
+      updateSettings: state.updateSettings,
+      notify: state.notify,
+      addCompletions: state.addCompletions,
+    })),
+  );
   const [url, setUrl] = useState("");
   const [customFilename, setCustomFilename] = useState("");
   const [saveDir, setSaveDir] = useState(

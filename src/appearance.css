@@ -77,6 +77,19 @@
 .app[data-translucent="true"] {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  --text2: color-mix(in srgb, var(--text) 92%, transparent);
+  --text3: color-mix(in srgb, var(--text) 86%, transparent);
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 64%),
+    0 0 8px rgb(0 0 0 / 30%);
+}
+:root[data-theme="light"] .app[data-translucent="true"] {
+  text-shadow:
+    0 1px 2px rgb(255 255 255 / 76%),
+    0 0 8px rgb(255 255 255 / 42%);
+}
+.app[data-translucent="true"] [data-fixed-ink] {
+  text-shadow: none;
 }
 .app[data-translucent="true"] [data-adaptive-ink="true"][data-adaptive-polarity="light"] {
   text-shadow:
