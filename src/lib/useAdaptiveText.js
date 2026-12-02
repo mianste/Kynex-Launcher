@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
-import { chooseInk, compositeInkBackground as composite } from "./adaptiveInk";
+import {
+  compositeInkBackground as composite,
+  resolveInkDecision,
+} from "./adaptiveInk";
 
 const RGB_PATTERN =
   /^rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)(?:\s*,\s*([0-9.]+))?\s*\)$/i;
@@ -150,10 +153,16 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
           ? source.videoHeight
           : source?.naturalHeight;
         if (source && width && sourceHeight && wallpaper !== "plain") {
-          const wallpaperBox = (frame ?? background).getBoundingClientRect();
+          const settledScale = app.classList.contains("page-home") ? 1 : 1.045;
+          const wallpaperBox = {
+            left: box.left - (box.width * (settledScale - 1)) / 2,
+            top: box.top - (box.height * (settledScale - 1)) / 2,
+            width: box.width * settledScale,
+            height: box.height * settledScale,
+          };
           const sampleKey = isVideo
             ? ""
-            : `${url}|${canvas.width}x${canvas.height}|${Math.round(box.width)}x${Math.round(box.height)}|${Math.round(wallpaperBox.left)},${Math.round(wallpaperBox.top)},${Math.round(wallpaperBox.width)},${Math.round(wallpaperBox.height)}`;
+            : `${url}|${canvas.width}x${canvas.height}|${Math.round(box.width)}x${Math.round(box.height)}|${settledScale}`;
           if (
             !isVideo &&
             cachedStatic.current.pixels &&
@@ -214,6 +223,10 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
         0.179
           ? "light"
           : "dark";
+      const isPageHome = app.classList.contains("page-home");
+      const hasAnimatedScrim =
+        app.hasAttribute("data-default-wallpaper") ||
+        document.documentElement.hasAttribute("data-holiday");
       const backdropLayers = [
         ...app.querySelectorAll(":scope > .scrim, :scope > .ui-tint"),
       ]
@@ -223,9 +236,15 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
         })
         .map((layer) => {
           const s = style(layer);
+          const settledOpacity =
+            hasAnimatedScrim && layer.classList.contains("scrim")
+              ? isPageHome
+                ? 0
+                : 1
+              : Number(s.opacity);
           return {
             color: rgba(s.backgroundColor),
-            opacity: Number(s.opacity),
+            opacity: settledOpacity,
           };
         });
       const seen = new Set();
@@ -354,30 +373,14 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
           if (color[3] > 0) composite(samples, color);
         }
         const levels = samples.map(luminance).sort((a, b) => a - b);
-        const lowLum = levels[Math.floor((levels.length - 1) * 0.1)];
-        const highLum = levels[Math.floor((levels.length - 1) * 0.9)];
-        const medianLum = levels[Math.floor((levels.length - 1) * 0.5)];
-        const whiteScore = 1.05 / (highLum + 0.05);
-        const blackScore = (lowLum + 0.05) / 0.05;
-        const whiteMedian = 1.05 / (medianLum + 0.05);
-        const blackMedian = (medianLum + 0.05) / 0.05;
-        const mixed =
-          highLum - lowLum > 0.22 || Math.max(whiteScore, blackScore) < 4.5;
-        const themeScore = themeInk === "light" ? whiteMedian : blackMedian;
-        const keepThemeInk =
-          !frame?.videoWidth &&
-          (node.tagName === "H1"
-            ? (themeInk === "light" ? whiteScore : blackScore) >= 3 ||
-              themeScore >= 4.2
-            : themeScore >= 5.2 && (themeInk === "light" ? whiteScore : blackScore) >= 2.8);
-        const decision = keepThemeInk
-          ? { ink: themeInk, changedAt: now }
-          : chooseInk(
-              frame?.videoWidth ? decisions.get(node) : undefined,
-              mixed ? whiteMedian : whiteScore,
-              mixed ? blackMedian : blackScore,
-              now,
-            );
+        const { decision, mixed } = resolveInkDecision({
+          levels,
+          themeInk,
+          previous: decisions.get(node),
+          isHeading: node.tagName === "H1" || node.tagName === "H2",
+          useHysteresis: Boolean(frame?.videoWidth),
+          now,
+        });
         decisions.set(node, decision);
         if (decision.pending && !settlingTimer) {
           settlingTimer = window.setTimeout(() => {
