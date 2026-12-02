@@ -5249,7 +5249,7 @@ body {
   -webkit-backdrop-filter:blur(24px) saturate(135%) !important;
 }
 .release-error { color:var(--red); font-size:12px; margin-top:16px; }
-.release-checking { position:fixed; bottom:108px; right:24px; display:flex; align-items:center; gap:8px; z-index:20; padding:10px 16px; border-radius:20px; background:color-mix(in srgb, var(--surface) max(30%, var(--ui-alpha)), transparent); color:var(--text2); font-size:12px; }
+.release-checking { position:absolute; bottom:108px; right:24px; display:flex; align-items:center; gap:8px; z-index:20; padding:10px 16px; border-radius:20px; background:color-mix(in srgb, var(--surface) max(30%, var(--ui-alpha)), transparent); color:var(--text2); font-size:12px; }
 .about-links { display:flex; gap:12px; margin-top:24px; }
 
 .download-tasks{position:relative}.download-tasks>div{position:absolute;bottom:28px;left:0;min-width:320px;background: var(--glass);border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:0 12px 36px #0003}.download-tasks section{display:flex;justify-content:space-between;gap:18px;padding:8px}

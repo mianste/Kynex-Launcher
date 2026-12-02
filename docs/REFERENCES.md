@@ -7,6 +7,11 @@
 
 ## PCL
 
+### 无边框窗口四边与圆角分层结构（2026-12-02）
+
+- 按用户要求，参考 PCL 无边框透明窗口的三层外框结构思路（透明外留白阴影层 + 统一圆角裁切内容层 + 顶层连续独立描边），署名龙腾猫跃及 PCL 贡献者。
+- KXL 在 `src/app/App.jsx` 与 `src/window-corners.css` 中使用 React 与 CSS 独立实现（`.window-shell` 外阴影 + `.app` 统一圆角裁切与遮罩 + `.window-shell::after` 独立描边），未复制 PCL 的源代码、XAML 或视觉资产。
+
 ### 多游戏启动（2026-11-28）
 
 - 按用户要求，参考 PCL 官方仓库的多开使用反馈：[多个游戏共用 DLL 导致占用](https://github.com/Meloong-Git/PCL/issues/2011)、[启动期间切换版本导致任务错乱](https://github.com/Meloong-Git/PCL/issues/1969)。署名龙腾猫跃及 PCL 贡献者；仅将公开问题场景与用户操作流程用于回归验证。

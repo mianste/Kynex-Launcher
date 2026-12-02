@@ -695,8 +695,9 @@ export function App() {
     (uiPercent < 92 || s.settings.theme === "liquid") &&
     (displayedWallpaper?.kind ?? background.kind) !== "plain";
   return (
-    <main
-      ref={appRoot}
+    <div className={`window-shell ${splash ? "splash-active" : ""}`}>
+      <main
+        ref={appRoot}
       className={`app page-${s.page} ${splash ? "splash-active" : ""} ${displayedWallpaper?.kind === "video" ? "video-wallpaper" : ""}`}
       data-native-window={desktop ? "" : undefined}
       data-translucent={isTranslucent ? "true" : undefined}
@@ -893,7 +894,8 @@ export function App() {
       <ReleaseNotices ready={ready && !splash} />
       <HotfixStartup ready={ready && !splash} />
       {splash && <Splash ready={ready} finish={finish} />}
-    </main>
+      </main>
+    </div>
   );
 }
 function Components() {

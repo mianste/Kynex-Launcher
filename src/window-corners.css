@@ -1,27 +1,76 @@
-/* The border is one continuous rounded box, entirely inside the WebView.
-   Only its contents are contained; the border itself is never masked or cut. */
-.app {
-  position: absolute;
-  inset: var(--window-inset);
-  width: auto;
-  height: auto;
-  margin: 0;
-  border: var(--window-border-width) solid var(--window-edge);
-  border-radius: var(--window-radius);
-  outline: 0;
-  box-shadow: none;
-  /* Focus must not scroll the entire window surface. */
-  overflow: clip;
-  isolation: isolate;
-  -webkit-mask: none;
-  mask: none;
-  clip-path: none;
-  background-clip: padding-box;
-}
+/* PCL-inspired 3-layer borderless window frame:
+   1. .window-shell reserves a transparent outer gutter and casts a soft
+      floating shadow along all four edges and rounded corners.
+   2. .window-shell > .app owns ONE unified rounded clip + mask with no border
+      of its own, so video wallpapers, canvases, taskbars, and floating panels
+      are always composited inside the exact same rounded silhouette.
+   3. .window-shell::after paints ONE unbroken 1px outer stroke on top of the
+      clipped surface so edges and corners stay crisp and never get cut. */
 html,
 body,
 #root {
   background: transparent;
+}
+.window-shell {
+  position: absolute;
+  inset: var(--window-inset);
+  border-radius: var(--window-radius);
+  box-shadow:
+    0 6px 18px rgb(0 0 0 / 30%),
+    0 1px 4px rgb(0 0 0 / 18%);
+}
+:root[data-theme="light"] .window-shell {
+  box-shadow:
+    0 6px 18px rgb(15 23 42 / 18%),
+    0 1px 4px rgb(15 23 42 / 10%);
+}
+.window-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--window-radius);
+  border: var(--window-border-width) solid var(--window-edge);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%);
+  pointer-events: none;
+  z-index: 2;
+}
+:root[data-theme="light"] .window-shell::after {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 48%);
+}
+/* Only the floating K logo is visible during startup splash — hide frame shadow & border. */
+.window-shell.splash-active,
+.window-shell:has(> .app.splash-active) {
+  box-shadow: none !important;
+}
+.window-shell.splash-active::after,
+.window-shell:has(> .app.splash-active)::after {
+  display: none;
+}
+.app {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  border-radius: var(--window-radius);
+  outline: 0;
+  box-shadow: none;
+  /* One unified rounded clip + mask keeps video overlays and floating panels
+     strictly inside all four rounded corners. */
+  overflow: hidden;
+  isolation: isolate;
+  clip-path: inset(0 round var(--window-radius));
+  -webkit-mask-image: linear-gradient(#fff, #fff);
+  mask-image: linear-gradient(#fff, #fff);
+  background-clip: padding-box;
+}
+.app > .wallpaper-frame {
+  border-radius: var(--window-radius);
+  overflow: hidden;
+  clip-path: inset(0 round var(--window-radius));
+  -webkit-mask-image: linear-gradient(#fff, #fff);
+  mask-image: linear-gradient(#fff, #fff);
 }
 .app .wallpaper,
 .app .holiday-live-wallpaper,
@@ -30,8 +79,6 @@ body,
 .app > .holiday-fx-canvas,
 .app > .overlay,
 .app > .splash {
-  /* A single parent owns edge antialiasing. Repeating the radius on every
-     composited background darkens its partially transparent edge pixels. */
   border-radius: 0;
 }
 .app::after {

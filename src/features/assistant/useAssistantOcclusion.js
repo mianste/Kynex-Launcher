@@ -54,16 +54,12 @@ export function useAssistantOcclusion(panel, open) {
           (parseFloat(getComputedStyle(surface).borderTopLeftRadius) || 20) + 1;
         const rx = radius * scaleX;
         const ry = radius * scaleY;
-        // Leave the layer's own edge and shadow intact outside the cutout.
-        const extent =
-          4 *
-          Math.max(
-            innerWidth,
-            innerHeight,
-            layer.offsetWidth,
-            layer.offsetHeight,
-          );
-        const path = `M${-extent} ${-extent}H${extent}V${extent}H${-extent}Z M${left + rx} ${top}H${right - rx}Q${right} ${top} ${right} ${top + ry}V${bottom - ry}Q${right} ${bottom} ${right - rx} ${bottom}H${left + rx}Q${left} ${bottom} ${left} ${bottom - ry}V${top + ry}Q${left} ${top} ${left + rx} ${top}Z`;
+        // Leave the layer's own edge and shadow intact outside the cutout
+        // without creating oversized clip bounds that disrupt GPU rounding.
+        const pad = 64;
+        const maxX = layer.offsetWidth + pad;
+        const maxY = layer.offsetHeight + pad;
+        const path = `M${-pad} ${-pad}H${maxX}V${maxY}H${-pad}Z M${left + rx} ${top}H${right - rx}Q${right} ${top} ${right} ${top + ry}V${bottom - ry}Q${right} ${bottom} ${right - rx} ${bottom}H${left + rx}Q${left} ${bottom} ${left} ${bottom - ry}V${top + ry}Q${left} ${top} ${left + rx} ${top}Z`;
         layer.style.setProperty(
           "--assistant-cutout",
           `path(evenodd, "${path}")`,

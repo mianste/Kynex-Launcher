@@ -320,7 +320,13 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
         if (!rects.length) continue;
         seen.add(node);
         const samples = [];
+        const isPageTitle =
+          node.tagName === "H1" &&
+          Boolean(node.closest(".page-head, .agent-panel > header"));
         for (const rect of rects) {
+          const sampleWidth = isPageTitle
+            ? Math.min(box.right - rect.left, Math.max(rect.width, 220))
+            : rect.width;
           for (let y = 0; y < 3; y += 1) {
             for (let x = 0; x < 5; x += 1) {
               const px = Math.min(
@@ -328,7 +334,7 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
                 Math.max(
                   0,
                   Math.floor(
-                    ((rect.left - box.left + (rect.width * (x + 0.5)) / 5) /
+                    ((rect.left - box.left + (sampleWidth * (x + 0.5)) / 5) /
                       box.width) *
                       canvas.width,
                   ),

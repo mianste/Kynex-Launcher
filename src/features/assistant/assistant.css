@@ -1,5 +1,5 @@
 .assistant-orb {
-  position: fixed;
+  position: absolute;
   right: 22px;
   bottom: 43px;
   width: 56px;
@@ -24,11 +24,11 @@
   border-radius: 50%;
 }
 .assistant-panel {
-  position: fixed;
+  position: absolute;
   right: 22px;
   bottom: 110px;
-  width: min(510px, calc(100vw - 44px));
-  height: min(570px, calc(100vh - 140px));
+  width: min(510px, calc(100% - 44px));
+  height: min(570px, calc(100% - 140px));
   background: var(--surface, #f4f7f7);
   color: var(--text, #1c3339);
   border: 1px solid #72929a55;
@@ -228,7 +228,7 @@
   margin-bottom: 10px;
 }
 .assistant-installing {
-  position: fixed;
+  position: absolute;
   bottom: 40px;
   left: 50%;
   transform: translateX(-50%);

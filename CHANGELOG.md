@@ -1,3 +1,9 @@
+# v2.3.4
+
+- 更新了新功能，修复了bug。刚干完一顿午饭，精神状态拉满
+
+[下载 v2.3.4](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.3.4)
+
 # v2.3.3
 
 - 更新了新功能，修复了bug。中午准备点份黄焖鸡，精神状态很稳
