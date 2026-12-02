@@ -1,3 +1,9 @@
+# v2.3.1
+
+- 优化了性能，修复了bug
+
+[下载 v2.3.1](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.3.1)
+
 # v2.3.0
 
 - 设置里新增百宝箱

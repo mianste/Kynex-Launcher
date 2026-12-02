@@ -50,7 +50,7 @@
   transform-origin: center;
 }
 .app .overlay.is-exiting .modal,
-.app .is-exiting .modal { animation: kxl-dialog-exit 100ms var(--motion-ease) both; }
+.app .is-exiting .modal { animation: kxl-dialog-exit var(--motion-dialog-exit, 210ms) cubic-bezier(0.32, 0, 0.67, 0) both; }
 .app :is(.project-copy, .resource-row .grow, .news-feature-copy, .news-card-copy,
   .account-header, .settings-card-head, .home-shortcuts > button > span,
   .download-task-heading, .help-grid .card > h3, .native-library-heading) {
@@ -81,7 +81,8 @@
   to { transform: none; }
 }
 @keyframes kxl-dialog-exit {
-  to { transform: translateY(6px); opacity: 0; }
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.945); }
 }
 @keyframes kxl-state-enter {
   from { transform: scale(0.9); }

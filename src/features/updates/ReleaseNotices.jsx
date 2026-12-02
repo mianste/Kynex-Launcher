@@ -13,6 +13,7 @@ export function ReleaseNotices({ ready }) {
   const [guide, setGuide] = useState(false);
   const [guidePage, setGuidePage] = useState("home");
   const [guideSection, setGuideSection] = useState();
+  const [guideScope, setGuideScope] = useState("all");
   const [log, setLog] = useState(false);
   const [update, setUpdate] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -94,6 +95,7 @@ export function ReleaseNotices({ ready }) {
     const openGuide = (e) => {
       setGuidePage(e.detail?.page || "home");
       setGuideSection(e.detail?.section);
+      setGuideScope(e.detail?.scope || "all");
       setGuide(true);
     };
     window.addEventListener("kynex-open-guide", openGuide);
@@ -259,6 +261,7 @@ export function ReleaseNotices({ ready }) {
         <Onboarding
           initialPage={guidePage}
           initialSection={guideSection}
+          scope={guideScope}
           close={() => setGuide(false)}
         />
       )}

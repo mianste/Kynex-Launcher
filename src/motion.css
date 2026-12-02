@@ -7,7 +7,8 @@
   --motion-slow: 280ms;
   --motion-page: 320ms;
   --motion-dialog: 250ms;
-  --motion-exit: 120ms;
+  --motion-dialog-exit: 210ms;
+  --motion-exit: 160ms;
   --motion-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   --motion-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
@@ -129,17 +130,20 @@ button:not(:disabled):active {
   pointer-events: none;
 }
 .overlay {
-  animation: fluent-fade-in var(--motion-exit) ease-out both;
+  animation: fluent-fade-in 180ms ease-out both;
 }
 .modal {
   animation: fluent-dialog-in var(--motion-dialog) var(--motion-back) both;
-  transform-origin: 50% 45%;
+  transform-origin: 50% 48%;
 }
+.overlay.is-exiting,
 .is-exiting .overlay {
-  animation: fluent-fade-out var(--motion-exit) ease-in both;
+  pointer-events: none;
+  animation: fluent-fade-out var(--motion-dialog-exit) cubic-bezier(0.32, 0, 0.67, 0) both;
 }
+.overlay.is-exiting .modal,
 .is-exiting .modal {
-  animation: fluent-dialog-out var(--motion-exit) ease-in both;
+  animation: fluent-dialog-out var(--motion-dialog-exit) cubic-bezier(0.32, 0, 0.67, 0) both;
 }
 .toast-presence {
   z-index: 120;
@@ -322,9 +326,13 @@ button:not(:disabled):active {
   }
 }
 @keyframes fluent-dialog-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
   to {
     opacity: 0;
-    transform: translateY(5px) scale(0.985);
+    transform: translate3d(0, 14px, 0) scale(0.945);
   }
 }
 @keyframes fluent-fade-in {
@@ -336,6 +344,9 @@ button:not(:disabled):active {
   }
 }
 @keyframes fluent-fade-out {
+  from {
+    opacity: 1;
+  }
   to {
     opacity: 0;
   }

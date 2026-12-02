@@ -45,3 +45,36 @@ export const GUIDE_STEPS = [
     text: "右下角机器人可以回答启动问题，也可以帮你分析游戏日志。",
   },
 ];
+
+export const WORKSHOP_GUIDE_STEPS = [
+  {
+    page: "workshop",
+    selector: ".agent-quick-entries",
+    title: "三个快捷入口",
+    text: "不想自己写的话，可以直接选现成的「玩法模板」、粘贴朋友发来的「分享码」，或者点「维护当前实例」来打理你已经装好的游戏。",
+  },
+  {
+    page: "workshop",
+    selector: ".agent-request",
+    title: "说说你想玩啥",
+    text: "在这儿写你想玩的版本和风格，比如轻量冒险、建筑养老，也可以直接点下面的小标签快速填入。",
+  },
+  {
+    page: "workshop",
+    selector: ".agent-composer-submit",
+    title: "出清单、自动装好",
+    text: "点「生成计划」让 AI 先配好清单给你看；把上面的自动搭建勾上，确认后就会自己装完，要是进不去游戏还会帮你最多修三次。",
+  },
+  {
+    page: "workshop",
+    selector: ".agent-history",
+    title: "历史记录随时切",
+    text: "以前做过的方案和维护记录都在这里，点一下就能接着看，不要的也能直接删（不会删你的游戏和存档）。",
+  },
+  {
+    page: "workshop",
+    selector: ".agent-detail",
+    title: "看详情和用小工具",
+    text: "点开任意一条任务，右边就能看模组清单和安装进度，还能给模组补中文、查哪个模组导致崩溃、升级版本，或者打包分享给朋友。",
+  },
+];

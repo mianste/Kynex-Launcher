@@ -22,6 +22,10 @@ import {
 } from "../components/ui";
 import { useStore, guarded, launch, launchPreparing } from "../store";
 import { api, desktop, external, pickFile } from "../lib/bridge";
+import {
+  getOptiFineVersions,
+  peekOptiFineVersions,
+} from "../lib/optifineCache";
 import { parseInstallTarget } from "../lib/installTarget";
 import { requestGuideSection } from "../lib/guideNavigation";
 import { ExportPack } from "../features/library/ExportPack";
@@ -150,18 +154,18 @@ function Install({ version, preset }) {
   const [installing, I] = useState(false);
   const [loaderVersions, LoaderVersions] = useState({});
   const [loaderRetry, LoaderRetry] = useState(0);
-  const [optifine, setOptifine] = useState([]);
-  const [optifineLoading, setOptifineLoading] = useState(false);
+  const [optifine, setOptifine] = useState(
+    () => peekOptiFineVersions(version) ?? [],
+  );
+  const [optifineLoading, setOptifineLoading] = useState(
+    () => desktop && peekOptiFineVersions(version) === null,
+  );
   const [optifineError, setOptifineError] = useState("");
   const [addon, setAddon] = useState("");
   useEffect(() => {
     L(preset ?? "vanilla");
     LoaderVersions({});
   }, [version, preset]);
-  useEffect(() => {
-    // 打开安装窗口时先预热各加载器目录，缩短首次查询等待。
-    if (desktop) void api("warm_loader_catalogs").catch(() => {});
-  }, []);
   useEffect(() => {
     let active = true;
     if (desktop)
@@ -194,14 +198,25 @@ function Install({ version, preset }) {
   }, [version, loaderRetry]);
   useEffect(() => {
     let active = true;
-    setOptifine([]);
     setAddon("");
     setOptifineError("");
-    if (!desktop) return;
+    if (!desktop) {
+      setOptifine([]);
+      setOptifineLoading(false);
+      return;
+    }
+    const force = loaderRetry > 0;
+    const cached = force ? null : peekOptiFineVersions(version);
+    if (cached !== null) {
+      setOptifine(cached);
+      setOptifineLoading(false);
+      return;
+    }
+    setOptifine([]);
     setOptifineLoading(true);
-    api("optifine_versions", { game: version })
+    getOptiFineVersions(version, force)
       .then((rows) => {
-        if (active) setOptifine(rows);
+        if (active) setOptifine(Array.isArray(rows) ? rows : []);
       })
       .catch((error) => {
         if (active) setOptifineError(String(error));

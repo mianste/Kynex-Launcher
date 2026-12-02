@@ -50,8 +50,8 @@ public final class JavaDesktop {
     private final VoiceTranscription voice;
     private final GameDownloads downloads = new GameDownloads();
     private final MinecraftCatalog catalog = new MinecraftCatalog(downloads);
-    private final LoaderCatalog loaders = new LoaderCatalog(downloads);
     private final OptiFineInstall optiFine = new OptiFineInstall(downloads);
+    private final LoaderCatalog loaders = new LoaderCatalog(downloads, optiFine);
     private final CatalogNetwork catalogNetwork = new CatalogNetwork();
     private final ResourceCatalog resources = new ResourceCatalog(catalogNetwork);
     private final ResourceVersions resourceVersions = new ResourceVersions(catalogNetwork, resources);
@@ -147,8 +147,8 @@ public final class JavaDesktop {
              var packInspections = Executors.newFixedThreadPool(2);
              var iconRequests = Executors.newFixedThreadPool(8); var serviceRequests = Executors.newVirtualThreadPerTaskExecutor();
              var backgroundScans = Executors.newFixedThreadPool(2);
-             var installs = Executors.newSingleThreadExecutor()) {
-            var storage = new DesktopStorage(dataRoot, legacy);
+             var installs = Executors.newSingleThreadExecutor();
+             var storage = new DesktopStorage(dataRoot, legacy, 250)) {
             var shell = new Shell(display, SWT.NO_TRIM);
             DesktopWindowSurface.prepare(shell);
             shell.setLayout(new FillLayout());
@@ -361,7 +361,7 @@ public final class JavaDesktop {
                         var queue = !"dispatch".equals(command) ? requests : switch (action) {
                             case "search", "map_search" -> searchRequests;
                             case "inspect_pack" -> packInspections;
-                            case "manifest", "loaders", "optifine_versions", "project_versions", "news", "mirror_benchmark",
+                            case "manifest", "loaders", "project_versions", "news", "mirror_benchmark",
                                 "microsoft_start", "microsoft_poll", "auth_server", "external_login", "sync_appearance", "skin_import",
                                 "resource_requirements", "pixelmap_schematics", "schematic_preview", "schematic_catalog_preview",
                                 "schematic_appearance", "java", "check_update", "hotfix_check", "hotfix_install", "check_mod_updates" ->
@@ -371,6 +371,7 @@ public final class JavaDesktop {
                             case "delete_resources", "import_resource", "import_resource_paths", "toggle_resource", "resource_move",
                                 "delete_instance", "ensure_loader_components" -> installs;
                             case "ai_assistant", "ai_diagnose", "ai_test_connection", "ai_cancel", "voice_transcribe",
+                                "optifine_versions", "optifine_index",
                                 "toolbox_download_defaults", "toolbox_download_list", "toolbox_download_cancel",
                                 "toolbox_download_remove", "toolbox_download_open_folder",
                                 "memory_status", "memory_optimize" -> serviceRequests;
@@ -386,6 +387,16 @@ public final class JavaDesktop {
             };
             shell.open();
             browser.setUrl(frontend.url() + (verify ? "?nosplash=1#home" : ""));
+            if (!verify) {
+                serviceRequests.execute(() -> {
+                    try {
+                        Path root = directories.resolveSelected(null).toRealPath();
+                        loaders.warm(root, mirror);
+                    } catch (Exception ignored) {
+                        // Startup catalog warm is best-effort; install modal can retry on demand.
+                    }
+                });
+            }
             boolean[] passed = {false};
             if (verify) verifyBrowser(browser, shell, passed);
             try {
@@ -543,8 +554,9 @@ public final class JavaDesktop {
             case "loaders" -> loaders.versions(directories.resolveSelected(text(payload, "directoryId", null)).toRealPath(),
                 required(payload, "game"), required(payload, "loader"), mirror, LaunchManifest.is(payload.get("force"), true));
             case "warm_loader_catalogs" -> loaders.warm(selectedRoot(payload), mirror);
+            case "optifine_index" -> optiFine.allVersions(selectedRoot(payload), mirror, LaunchManifest.is(payload.get("force"), true));
             case "optifine_versions" -> optiFine.versions(directories.resolveSelected(text(payload, "directoryId", null)).toRealPath(),
-                required(payload, "game"), LaunchManifest.is(payload.get("force"), false));
+                required(payload, "game"), mirror, LaunchManifest.is(payload.get("force"), true));
             case "search" -> resources.search(directories.resolveSelected(text(payload, "directoryId", null)).toRealPath(), payload);
             case "map_search" -> resources.mapSearch(selectedRoot(payload), payload);
             case "mirror_benchmark" -> downloads.benchmark();
@@ -756,6 +768,25 @@ public final class JavaDesktop {
             });
         }
         String id = required(request, "id");
+        if (!LaunchManifest.is(object(request.get("settings")).get("optimizeMemoryOnLaunch"), false)) {
+            task.update("启动前优化电脑内存", 0, 4);
+            try {
+                var options = new JsonObject();
+                options.addProperty("mode", "standard");
+                JsonObject memResult = WindowsMemory.optimize(options);
+                long freed = Math.max(
+                    memResult.get("freedBytes").getAsLong(),
+                    memResult.get("workingSetFreedBytes").getAsLong());
+                var memEvent = new JsonObject();
+                memEvent.addProperty("launchMemoryOptimized", true);
+                memEvent.addProperty("freedBytes", freed);
+                memEvent.addProperty("beforeLoad", memResult.getAsJsonObject("before").get("loadPercent").getAsInt());
+                memEvent.addProperty("afterLoad", memResult.getAsJsonObject("after").get("loadPercent").getAsInt());
+                event.accept(memEvent);
+            } catch (Exception ignored) {
+                // Memory optimization failure must never block launching the game.
+            }
+        }
         java.time.Instant started = java.time.Instant.now();
         return new InstalledGameLauncher(dataRoot).launch(request, runtimes, microsoft, external, task, (process, log, game, title) -> {
             GameWindowTitle.watch(process, title);

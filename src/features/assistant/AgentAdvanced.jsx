@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LayoutGrid, Share2 } from "lucide-react";
 import { Button, Modal } from "../../components/ui";
 import { api, readableSize, desktop } from "../../lib/bridge";
 import { useStore } from "../../store";
@@ -22,6 +23,7 @@ export function TemplateGallery({ onSelect }) {
   return (
     <>
       <Button type="button" onClick={() => setOpen(true)}>
+        <LayoutGrid size={14} />
         玩法模板
       </Button>
       {open && (
@@ -86,6 +88,7 @@ export function ShareImport() {
   return (
     <>
       <Button type="button" onClick={() => setOpen(true)}>
+        <Share2 size={14} />
         导入分享码
       </Button>
       {open && !preview && (

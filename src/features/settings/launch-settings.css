@@ -233,11 +233,213 @@
 }
 
 .launch-advanced-title { margin: 0; font-size: 14px; color: var(--text); }
-.app .launch-settings-card textarea.launch-arg-input { min-height: 84px; resize: vertical; line-height: 1.6; padding: 10px 12px; }
+.app .launch-settings-card textarea.launch-arg-input { min-height: 84px; resize: none; line-height: 1.6; padding: 10px 12px; }
 .launch-arg-field .setting-control:has(textarea) { align-items: flex-start; }
-.launch-arg-help { font-size: 12px; color: var(--text2); line-height: 1.6; }
-.launch-arg-help summary { cursor: pointer; color: var(--text); padding-block: 6px; }
-.launch-arg-help dl { display: grid; gap: 6px; margin: 12px 0; }
-.launch-arg-help dl > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; }
-.launch-arg-help dt, .launch-arg-help code { font-family: var(--mono); overflow-wrap: anywhere; }
-.launch-arg-help dd { margin: 0; }
+
+.launch-arg-tips {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 40%, transparent);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text2);
+}
+.launch-arg-tips-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.launch-arg-tips > div {
+  display: grid;
+  gap: 2px;
+}
+.launch-arg-tips code {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+}
+
+.launch-arg-help {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 42%, transparent);
+  font-size: 12px;
+  color: var(--text2);
+  line-height: 1.6;
+  overflow: hidden;
+}
+.launch-arg-help summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 600;
+  user-select: none;
+  transition: background-color 140ms ease;
+}
+.launch-arg-help summary::-webkit-details-marker { display: none; }
+.launch-arg-help summary:hover {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.launch-arg-chevron {
+  flex: none;
+  color: var(--text2);
+  transition: transform 160ms ease;
+}
+.launch-arg-help[open] .launch-arg-chevron {
+  transform: rotate(90deg);
+}
+.launch-arg-summary-icon {
+  flex: none;
+  color: var(--accent);
+}
+.launch-arg-summary-hint {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text3);
+}
+
+.launch-arg-help-body {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--line);
+}
+.launch-arg-help-lead {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.launch-arg-tokens {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.launch-arg-token {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.launch-arg-token:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+.launch-arg-token.copied {
+  border-color: color-mix(in srgb, var(--ok, #22c55e) 55%, var(--line));
+  background: color-mix(in srgb, var(--ok, #22c55e) 12%, transparent);
+}
+.launch-arg-token code {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: inherit;
+}
+.launch-arg-token span {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.launch-arg-token-icon {
+  flex: none;
+  opacity: 0.55;
+}
+.launch-arg-token:hover .launch-arg-token-icon,
+.launch-arg-token.copied .launch-arg-token-icon {
+  opacity: 1;
+}
+
+.launch-arg-example {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 36%, transparent);
+}
+.launch-arg-example-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.launch-arg-example-label {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--text);
+}
+.launch-arg-example-row code {
+  flex: 1 1 200px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.launch-arg-copy-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+}
+.launch-arg-copy-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.launch-arg-example-foot {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text3);
+}
+.launch-arg-example-foot code {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  color: var(--text2);
+}
+
+@media (max-width: 640px) {
+  .launch-arg-tokens {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

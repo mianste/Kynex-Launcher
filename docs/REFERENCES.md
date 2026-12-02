@@ -119,6 +119,7 @@
 - [BMCLAPI 文档](https://bmclapidoc.bangbang93.com/)：读取 OptiFine 版本元数据，使用公开的版本下载接口在启动器内取得安装器。
 - [HMCL OptiFineInstallTask](https://github.com/HMCL-dev/HMCL/blob/main/HMCLCore/src/main/java/org/jackhuang/hmcl/download/optifine/OptiFineInstallTask.java)：仅阅读其安装器格式和执行顺序，独立实现 Rust 适配；未复制 GPL 源码。原版安装运行安装器提供的补丁工具并使用其内含启动包装库；Forge 组合保留 Forge 启动入口，将官方通用安装 JAR 放入该实例使用的 mods 目录。
 - 安装时重新验证游戏版本与已声明的 Forge 兼容版本；暂无发行版时显示空结果，不打开下载网页。Fabric、Quilt、NeoForge 不与 OptiFine 任意组合。
+- 启动预查询体验参考 [PCL](https://github.com/Meloong-Git/PCL) 的后台预热思路（署名龙腾猫跃及 PCL 贡献者）：KXL 独立在 Java 启动阶段与前端入口预加载全量 OptiFine 版本索引（镜像优先请求 BMCLAPI `optifine/versionlist`，失败回退官网列表，本地缓存 6 小时），打开安装弹窗时直接命中内存缓存，未复制 PCL 源码。
 
 ## 网易云扫码恢复
 

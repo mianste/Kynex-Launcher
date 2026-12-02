@@ -28,7 +28,7 @@
   --studio-bg: var(--glass);
   --studio-line: var(--line);
 }
-.app :is(.search, .input, .taskbar, .other-game, .detail-cover, .badge,
+.app :is(.search, .input, .taskbar, .other-game, .detail-cover,
   .music-platform-search, .music-platform-login, .music-player-bar,
   .music-track-list, .music-sidebar, .skin-upload-area, .skin-saved-entry) {
   backdrop-filter: blur(var(--ui-blur));
@@ -66,13 +66,54 @@
   -webkit-backdrop-filter: blur(var(--ui-blur));
 }
 
-/* Text stays fully opaque; only its ink changes with the wallpaper. */
+/* Text stays crisp over translucent wallpapers using polarity-matched optical contrast shadows. */
 .app [data-adaptive-ink="true"] {
   color: var(--adaptive-ink) !important;
   -webkit-text-stroke: 0;
   text-shadow: none;
   /* Ink changes must not tween through unreadable grey between black and white. */
   transition: none;
+}
+.app[data-translucent="true"] {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.app[data-translucent="true"] [data-adaptive-ink="true"][data-adaptive-polarity="light"] {
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 68%),
+    0 0 8px rgb(0 0 0 / 32%);
+}
+.app[data-translucent="true"]
+  [data-adaptive-ink="true"][data-adaptive-polarity="light"][data-adaptive-mixed="true"] {
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 86%),
+    0 0 4px rgb(0 0 0 / 54%),
+    0 0 11px rgb(0 0 0 / 36%);
+}
+.app[data-translucent="true"] [data-adaptive-ink="true"][data-adaptive-polarity="dark"] {
+  text-shadow:
+    0 1px 2px rgb(255 255 255 / 80%),
+    0 0 8px rgb(255 255 255 / 44%);
+}
+.app[data-translucent="true"]
+  [data-adaptive-ink="true"][data-adaptive-polarity="dark"][data-adaptive-mixed="true"] {
+  text-shadow:
+    0 1px 2px rgb(255 255 255 / 94%),
+    0 0 4px rgb(255 255 255 / 68%),
+    0 0 11px rgb(255 255 255 / 44%);
+}
+.app[data-translucent="true"]
+  button[data-adaptive-ink="true"][data-adaptive-polarity="light"]
+  svg {
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 55%));
+}
+.app[data-translucent="true"]
+  button[data-adaptive-ink="true"][data-adaptive-polarity="dark"]
+  svg {
+  filter: drop-shadow(0 1px 1.5px rgb(255 255 255 / 65%));
+}
+.app[data-translucent="true"] .btn:disabled {
+  opacity: 0.68;
 }
 .app button[data-adaptive-ink="true"] {
   transition: transform var(--motion-fast) var(--motion-emphasized),
@@ -82,12 +123,13 @@
     background-color var(--motion-fast), border-color var(--motion-fast),
     box-shadow var(--motion-fast), filter var(--motion-fast);
 }
-.app button[data-adaptive-ink="true"] :is(span, b, strong, small) {
+.app button[data-adaptive-ink="true"] :is(span, b, strong, small, code) {
   color: inherit !important;
+  text-shadow: inherit;
 }
 .app :is(input, textarea)[data-adaptive-ink]::placeholder {
   color: var(--adaptive-ink);
-  opacity: 0.85;
+  opacity: 0.86;
 }
 .app :is(.resource-row small, .project-meta, .project-original-description,
   .resource-version-row-meta, .resource-version-list-heading > span,

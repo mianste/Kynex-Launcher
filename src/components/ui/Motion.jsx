@@ -16,9 +16,10 @@ export function MotionPresence({ children, toast = false }) {
       return;
     }
     Leaving(true);
+    const duration = toast ? 160 : 210;
     const t = setTimeout(
       () => Shown(null),
-      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 120,
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : duration,
     );
     return () => clearTimeout(t);
   }, [children]);

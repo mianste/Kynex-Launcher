@@ -27,6 +27,7 @@ export const initialSettings = {
   threads: 16,
   downloadSource: "bmclapi",
   toolboxDownloadDir: "",
+  optimizeMemoryOnLaunch: true,
   autoMemoryOptimize: false,
   autoMemoryThreshold: 85,
   gameLanguage: "zh_cn",
@@ -202,7 +203,7 @@ export const useStore = create()(
     }),
     {
       name: "kynex-v092",
-      version: 9,
+      version: 10,
       migrate: (persisted, fromVersion) => {
         const old = persisted;
         if (old.settings) delete old.settings.jvm;
@@ -218,6 +219,10 @@ export const useStore = create()(
           settings: {
             ...initialSettings,
             ...old.settings,
+            optimizeMemoryOnLaunch:
+              typeof old.settings?.optimizeMemoryOnLaunch === "boolean"
+                ? old.settings.optimizeMemoryOnLaunch
+                : initialSettings.optimizeMemoryOnLaunch,
             jvmArgs:
               typeof old.settings?.jvmArgs === "string"
                 ? old.settings.jvmArgs

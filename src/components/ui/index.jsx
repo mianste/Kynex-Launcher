@@ -232,13 +232,36 @@ export function Modal({
 }) {
   const hide = useStore((s) => s.hide);
   const exiting = useContext(MotionExitContext);
-  const close = onClose ?? hide;
+  const [selfExiting, setSelfExiting] = useState(false);
+  const exitTimer = useRef(0);
+  const rawClose = onClose ?? hide;
+  const close = () => {
+    if (exiting || selfExiting) return;
+    if (!onClose) {
+      rawClose();
+      return;
+    }
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      rawClose();
+      return;
+    }
+    setSelfExiting(true);
+    window.clearTimeout(exitTimer.current);
+    exitTimer.current = window.setTimeout(() => {
+      exitTimer.current = 0;
+      rawClose();
+    }, 210);
+  };
   const closeRef = useRef(close);
   const ref = useRef(null);
   const id = useId();
   useEffect(() => {
     closeRef.current = close;
   }, [close]);
+  useEffect(() => () => window.clearTimeout(exitTimer.current), []);
   useEffect(() => {
     const before = document.activeElement;
     (
@@ -277,7 +300,7 @@ export function Modal({
   }, []);
   return createPortal(
     <div
-      className={`overlay ${exiting ? "is-exiting" : ""}`}
+      className={`overlay ${exiting || selfExiting ? "is-exiting" : ""}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) close();
       }}

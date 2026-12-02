@@ -7,6 +7,8 @@
   gap: 16px;
   padding: 16px 8px;
   border-bottom: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px;
 }
 .project-result-row:hover {
   background: var(--accent-low);

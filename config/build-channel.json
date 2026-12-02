@@ -1,15 +1,15 @@
 {
   "channel": "stable",
-  "version": "2.3.0",
-  "displayVersion": "v2.3.0",
-  "label": "正式版 v2.3.0",
+  "version": "2.3.1",
+  "displayVersion": "v2.3.1",
+  "label": "正式版 v2.3.1",
   "repositoryUrl": "https://github.com/mianste/Kynex-Launcher",
   "supportUrl": "https://afdian.com/a/keke_657",
   "changes": [
-    "设置里新增百宝箱"
+    "优化了性能，修复了bug"
   ],
   "productName": "Kynex Launcher Source",
   "identifier": "com.keke.kynex.source",
   "mainBinaryName": "Kynex Launcher Source",
-  "releaseTag": "v2.3.0"
+  "releaseTag": "v2.3.1"
 }

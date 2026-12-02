@@ -16,12 +16,23 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import static com.keke.kynex.core.JsonFiles.text;
 
-/** System-wide Windows memory monitor and multi-level memory cleaner (working sets, modified list, standby list, file cache, page combining). */
+/**
+ * System-wide Windows memory monitor and deep 2-pass memory cleaner:
+ * - Per-process working set trimming (K32EnumProcesses + ProcessHandle)
+ * - Kernel global working sets (MemoryEmptyWorkingSets)
+ * - System file cache working set flush (SystemFileCacheInformation + SetSystemFileCacheSize)
+ * - Registry hive cache flush (SystemRegistryReconciliationInformation)
+ * - Modified page list flush (MemoryFlushModifiedList)
+ * - Standby & low-priority standby list purge (MemoryPurgeStandbyList)
+ * - Cross-process identical physical page combining (SystemCombinePhysicalMemoryInformation)
+ */
 public final class WindowsMemory {
     private static final int PROCESS_SET_QUOTA = 0x0100;
     private static final int PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
@@ -32,8 +43,11 @@ public final class WindowsMemory {
     private static final int TOKEN_ELEVATION_CLASS = 20;
     private static final int SE_PRIVILEGE_ENABLED = 0x0002;
 
+    private static final int SYSTEM_FILE_CACHE_INFORMATION = 21;
     private static final int SYSTEM_MEMORY_LIST_INFORMATION = 80;
     private static final int SYSTEM_COMBINE_PHYSICAL_MEMORY_INFORMATION = 130;
+    private static final int SYSTEM_REGISTRY_RECONCILIATION_INFORMATION = 155;
+
     private static final int MEMORY_EMPTY_WORKING_SETS = 2;
     private static final int MEMORY_FLUSH_MODIFIED_LIST = 3;
     private static final int MEMORY_PURGE_STANDBY_LIST = 4;
@@ -54,7 +68,7 @@ public final class WindowsMemory {
 
     private WindowsMemory() {}
 
-    /** Entry point used when elevated via Windows UAC (runas) for a single system-wide deep clean pass. */
+    /** Entry point used when elevated via Windows UAC (runas) for a full system-wide deep clean. */
     public static void main(String[] args) {
         if (args.length < 2 || !"--deep-clean".equals(args[0])) {
             System.exit(2);
@@ -93,12 +107,11 @@ public final class WindowsMemory {
         long systemCacheBytes = 0L;
         long commitUsedBytes = 0L;
         long commitLimitBytes = 0L;
-        long pageSize = 4096L;
         int processCount = 0;
 
         var perf = new PerformanceInformation();
         if (KernelApi.API.K32GetPerformanceInfo(perf, perf.size())) {
-            pageSize = Math.max(4096L, perf.PageSize.longValue());
+            long pageSize = Math.max(4096L, perf.PageSize.longValue());
             systemCacheBytes = Math.max(0L, perf.SystemCache.longValue() * pageSize);
             commitUsedBytes = Math.max(0L, perf.CommitTotal.longValue() * pageSize);
             commitLimitBytes = Math.max(commitUsedBytes, perf.CommitLimit.longValue() * pageSize);
@@ -135,40 +148,36 @@ public final class WindowsMemory {
             }
             return runDeepCleanElevated(flags);
         }
+        // If launcher is already running elevated, standard calls also get full deep cleaning with zero UAC prompt.
+        if (isElevated()) {
+            return runDeepCleanInProcess(flags);
+        }
         return runStandardClean();
     }
 
     private static JsonObject runStandardClean() throws IOException {
         long startNanos = System.nanoTime();
         JsonObject before = status();
-        boolean elevated = isElevated();
         List<String> steps = new ArrayList<>();
 
         System.gc();
 
-        TrimSummary trim = trimAllAccessibleProcesses();
-        if (trim.trimmedProcesses > 0) {
-            steps.add("已整理 " + trim.trimmedProcesses + " 个系统进程工作集");
+        // Pass 1: Trim all accessible user processes across the OS.
+        TrimSummary pass1 = trimAllAccessibleProcesses();
+        sleepQuietly(120);
+        // Pass 2: Catch secondary working-set pages released by browsers/Electron/Java apps after pass 1.
+        System.gc();
+        TrimSummary pass2 = trimAllAccessibleProcesses();
+
+        int trimmedProcesses = Math.max(pass1.trimmedProcesses, pass2.trimmedProcesses);
+        long workingSetFreed = pass1.workingSetFreedBytes + pass2.workingSetFreedBytes;
+        if (trimmedProcesses > 0) {
+            steps.add("已深度整理 " + trimmedProcesses + " 个系统进程工作集");
         }
 
-        long combinedBytes = 0L;
-        if (elevated) {
-            enableSystemMemoryPrivileges();
-            if (sendMemoryListCommand(MEMORY_EMPTY_WORKING_SETS)) {
-                steps.add("已清空全局进程工作集");
-            }
-            if (sendMemoryListCommand(MEMORY_FLUSH_MODIFIED_LIST)) {
-                steps.add("已刷新修改页列表");
-            }
-            if (sendMemoryListCommand(MEMORY_PURGE_LOW_PRIORITY_STANDBY_LIST)) {
-                steps.add("已清理低优先级备用缓存");
-            }
-        }
-
-        sleepQuietly(250);
+        sleepQuietly(220);
         JsonObject after = status();
-        return buildResult("standard", elevated, before, after, trim.trimmedProcesses, trim.workingSetFreedBytes,
-            combinedBytes, steps, startNanos);
+        return buildResult("standard", false, before, after, trimmedProcesses, workingSetFreed, 0L, steps, startNanos);
     }
 
     private static JsonObject runDeepCleanInProcess(int flags) throws IOException {
@@ -181,6 +190,8 @@ public final class WindowsMemory {
 
         int trimmedProcesses = 0;
         long workingSetFreed = 0L;
+
+        // === Pass 1: Empty working sets, flush file/registry caches & modified pages, purge standby, combine pages ===
         if ((flags & FLAG_WORKING_SETS) != 0) {
             TrimSummary trim = trimAllAccessibleProcesses();
             trimmedProcesses = trim.trimmedProcesses;
@@ -192,16 +203,27 @@ public final class WindowsMemory {
             }
         }
 
-        if ((flags & FLAG_MODIFIED_LIST) != 0 && sendMemoryListCommand(MEMORY_FLUSH_MODIFIED_LIST)) {
-            steps.add("修改页列表");
+        if ((flags & FLAG_SYSTEM_FILE_CACHE) != 0) {
+            boolean ntCache = flushSystemFileCacheNt();
+            boolean k32Cache = KernelApi.API.SetSystemFileCacheSize(new SizeT(-1L), new SizeT(-1L), 0);
+            if (ntCache || k32Cache) {
+                steps.add("系统文件缓存");
+            }
+            if (flushRegistryCache()) {
+                steps.add("系统注册表缓存");
+            }
         }
 
-        if ((flags & FLAG_SYSTEM_FILE_CACHE) != 0 && KernelApi.API.SetSystemFileCacheSize(new SizeT(-1L), new SizeT(-1L), 0)) {
-            steps.add("系统文件缓存");
+        if ((flags & FLAG_MODIFIED_LIST) != 0 && sendMemoryListCommand(MEMORY_FLUSH_MODIFIED_LIST)) {
+            steps.add("修改页列表");
+            // Give Windows Memory Manager time to move flushed modified pages into the Standby List.
+            sleepQuietly(200);
         }
 
         if ((flags & FLAG_STANDBY_LIST) != 0) {
-            if (sendMemoryListCommand(MEMORY_PURGE_STANDBY_LIST) || sendMemoryListCommand(MEMORY_PURGE_LOW_PRIORITY_STANDBY_LIST)) {
+            boolean lowPurged = sendMemoryListCommand(MEMORY_PURGE_LOW_PRIORITY_STANDBY_LIST);
+            boolean allPurged = sendMemoryListCommand(MEMORY_PURGE_STANDBY_LIST);
+            if (lowPurged || allPurged) {
                 steps.add("备用内存列表");
             }
         }
@@ -216,7 +238,29 @@ public final class WindowsMemory {
             }
         }
 
-        sleepQuietly(300);
+        // === Pass 2: Follow-up sweep to reclaim pages released by Pass 1, file cache flush, and page combining ===
+        sleepQuietly(150);
+        if ((flags & FLAG_WORKING_SETS) != 0) {
+            TrimSummary trim2 = trimAllAccessibleProcesses();
+            trimmedProcesses = Math.max(trimmedProcesses, trim2.trimmedProcesses);
+            workingSetFreed += trim2.workingSetFreedBytes;
+            sendMemoryListCommand(MEMORY_EMPTY_WORKING_SETS);
+        }
+        if ((flags & FLAG_SYSTEM_FILE_CACHE) != 0) {
+            flushSystemFileCacheNt();
+            KernelApi.API.SetSystemFileCacheSize(new SizeT(-1L), new SizeT(-1L), 0);
+        }
+        if ((flags & FLAG_MODIFIED_LIST) != 0) {
+            sendMemoryListCommand(MEMORY_FLUSH_MODIFIED_LIST);
+            sleepQuietly(150);
+        }
+        if ((flags & FLAG_STANDBY_LIST) != 0) {
+            sendMemoryListCommand(MEMORY_PURGE_LOW_PRIORITY_STANDBY_LIST);
+            sendMemoryListCommand(MEMORY_PURGE_STANDBY_LIST);
+        }
+        trimHandle(KernelApi.API.GetCurrentProcess());
+
+        sleepQuietly(200);
         JsonObject after = status();
         return buildResult("deep", true, before, after, trimmedProcesses, workingSetFreed, combinedBytes, steps, startNanos);
     }
@@ -248,7 +292,7 @@ public final class WindowsMemory {
             }
             if (info.hProcess != null) {
                 try {
-                    int waited = KernelApi.API.WaitForSingleObject(info.hProcess, 25_000);
+                    int waited = KernelApi.API.WaitForSingleObject(info.hProcess, 30_000);
                     if (waited != WAIT_OBJECT_0) {
                         throw new IOException("系统内存深度清理等待超时");
                     }
@@ -320,11 +364,10 @@ public final class WindowsMemory {
             totalWorkingSetFreed += Math.max(0L, selfBefore - selfAfter);
         }
 
-        List<ProcessHandle> processes = ProcessHandle.allProcesses().toList();
-        for (ProcessHandle proc : processes) {
-            long pid = proc.pid();
-            if (pid <= 4 || pid == selfPid || pid > Integer.MAX_VALUE) continue;
-            Pointer handle = KernelApi.API.OpenProcess(TRIM_ACCESS, false, (int) pid);
+        Set<Integer> pids = collectAllProcessIds();
+        for (int pid : pids) {
+            if (pid <= 4 || pid == selfPid) continue;
+            Pointer handle = KernelApi.API.OpenProcess(TRIM_ACCESS, false, pid);
             if (handle == null) continue;
             try {
                 long beforeWs = queryWorkingSet(handle);
@@ -338,6 +381,23 @@ public final class WindowsMemory {
             }
         }
         return new TrimSummary(trimmed, totalWorkingSetFreed);
+    }
+
+    private static Set<Integer> collectAllProcessIds() {
+        Set<Integer> pids = new LinkedHashSet<>();
+        int[] buffer = new int[4096];
+        var bytesReturned = new IntByReference();
+        if (KernelApi.API.K32EnumProcesses(buffer, buffer.length * 4, bytesReturned)) {
+            int count = Math.min(buffer.length, bytesReturned.getValue() / 4);
+            for (int i = 0; i < count; i++) {
+                if (buffer[i] > 4) pids.add(buffer[i]);
+            }
+        }
+        ProcessHandle.allProcesses().forEach(proc -> {
+            long pid = proc.pid();
+            if (pid > 4 && pid <= Integer.MAX_VALUE) pids.add((int) pid);
+        });
+        return pids;
     }
 
     static boolean isElevated() {
@@ -393,6 +453,18 @@ public final class WindowsMemory {
         var buffer = new Memory(4);
         buffer.setInt(0, command);
         return NtApi.API.NtSetSystemInformation(SYSTEM_MEMORY_LIST_INFORMATION, buffer, 4) == 0;
+    }
+
+    private static boolean flushSystemFileCacheNt() {
+        var info = new SystemFileCacheInformation();
+        info.MinimumWorkingSet = new SizeT(-1L);
+        info.MaximumWorkingSet = new SizeT(-1L);
+        info.write();
+        return NtApi.API.NtSetSystemInformation(SYSTEM_FILE_CACHE_INFORMATION, info.getPointer(), info.size()) == 0;
+    }
+
+    private static boolean flushRegistryCache() {
+        return NtApi.API.NtSetSystemInformation(SYSTEM_REGISTRY_RECONCILIATION_INFORMATION, Pointer.NULL, 0) == 0;
     }
 
     private static long combinePhysicalMemory() {
@@ -580,6 +652,24 @@ public final class WindowsMemory {
         public SizeT PeakPagefileUsage = new SizeT();
     }
 
+    @Structure.FieldOrder({
+        "CurrentSize", "PeakSize", "PageFaultCount",
+        "MinimumWorkingSet", "MaximumWorkingSet",
+        "CurrentSizeIncludingTransitionInPages", "PeakSizeIncludingTransitionInPages",
+        "TransitionRePurposeCount", "Flags"
+    })
+    public static class SystemFileCacheInformation extends Structure {
+        public SizeT CurrentSize = new SizeT();
+        public SizeT PeakSize = new SizeT();
+        public int PageFaultCount;
+        public SizeT MinimumWorkingSet = new SizeT();
+        public SizeT MaximumWorkingSet = new SizeT();
+        public SizeT CurrentSizeIncludingTransitionInPages = new SizeT();
+        public SizeT PeakSizeIncludingTransitionInPages = new SizeT();
+        public int TransitionRePurposeCount;
+        public int Flags;
+    }
+
     @Structure.FieldOrder({"LowPart", "HighPart"})
     public static class Luid extends Structure {
         public int LowPart;
@@ -627,6 +717,7 @@ public final class WindowsMemory {
         KernelApi API = Native.load("kernel32", KernelApi.class);
         boolean GlobalMemoryStatusEx(MemoryStatusEx buffer);
         boolean K32GetPerformanceInfo(PerformanceInformation info, int cb);
+        boolean K32EnumProcesses(int[] processIds, int cb, IntByReference bytesReturned);
         Pointer GetCurrentProcess();
         Pointer OpenProcess(int desiredAccess, boolean inheritHandle, int processId);
         boolean CloseHandle(Pointer handle);

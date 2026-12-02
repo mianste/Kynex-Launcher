@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Compass, X } from "lucide-react";
-import { GUIDE_STEPS } from "./guideSteps";
+import { GUIDE_STEPS, WORKSHOP_GUIDE_STEPS } from "./guideSteps";
 import {
   requestGuideSection,
   clearGuideSections,
@@ -10,7 +10,13 @@ import { Button, ChoiceSelect } from "../../components/ui";
 import { useStore } from "../../store";
 // Show the corrected tour once to users who already saw the former text-only guide.
 export const GUIDE_KEY = "kynex-onboarding-all-pages-v3";
-export function Onboarding({ close, initialPage = "home", initialSection }) {
+export function Onboarding({
+  close,
+  initialPage = "home",
+  initialSection,
+  scope = "all",
+}) {
+  const workshopOnly = scope === "workshop";
   const origin = useRef({
     page: useStore.getState().page,
     selected: useStore.getState().selected,
@@ -20,7 +26,7 @@ export function Onboarding({ close, initialPage = "home", initialSection }) {
         .workshopView,
   });
   const [steps] = useState(() =>
-    GUIDE_STEPS.filter(
+    (workshopOnly ? WORKSHOP_GUIDE_STEPS : GUIDE_STEPS).filter(
       (s) => !s.requiresInstance || useStore.getState().instances.length > 0,
     ),
   );
@@ -48,9 +54,11 @@ export function Onboarding({ close, initialPage = "home", initialSection }) {
   const item = steps[step];
   const Icon = Compass;
   function finish() {
-    try {
-      localStorage.setItem(GUIDE_KEY, "done");
-    } catch {}
+    if (!workshopOnly) {
+      try {
+        localStorage.setItem(GUIDE_KEY, "done");
+      } catch {}
+    }
     clearGuideSections();
     setGuideActive(false);
     window.dispatchEvent(new Event("kynex-close-assistant"));
@@ -266,7 +274,8 @@ export function Onboarding({ close, initialPage = "home", initialSection }) {
         <header>
           <span>
             <Icon size={20} />
-            启动器使用引导 · {step + 1} / {steps.length}
+            {workshopOnly ? "AI 工坊使用引导" : "启动器使用引导"} · {step + 1} /{" "}
+            {steps.length}
           </span>
           <button aria-label="关闭使用引导" onClick={finish}>
             <X size={17} />
@@ -277,9 +286,9 @@ export function Onboarding({ close, initialPage = "home", initialSection }) {
           <p>{item.text}</p>
         </div>
         <div className="onboarding-jump">
-          <span>跳转到页面</span>
+          <span>{workshopOnly ? "跳转到步骤" : "跳转到页面"}</span>
           <ChoiceSelect
-            aria-label="选择引导页面"
+            aria-label={workshopOnly ? "选择引导步骤" : "选择引导页面"}
             value={step}
             onValueChange={(value) => S(Number(value))}
             options={steps.map((s, index) => ({

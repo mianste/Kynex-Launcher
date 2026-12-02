@@ -677,7 +677,7 @@
   }
 
   .app .overlay.is-exiting > .modal {
-    animation: kxl-workspace-dialog-out 110ms var(--motion-ease) both;
+    animation: kxl-workspace-dialog-out var(--motion-dialog-exit, 210ms) cubic-bezier(0.32, 0, 0.67, 0) both;
   }
 }
 
@@ -723,7 +723,8 @@
 }
 
 @keyframes kxl-workspace-dialog-out {
-  to { opacity: 0; transform: translateY(6px) scale(0.99); }
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.945); }
 }
 
 @media (max-width: 900px) {

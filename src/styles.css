@@ -1070,6 +1070,8 @@ progress::-webkit-progress-value {
   border: 1px solid transparent;
   border-radius: var(--r-sm);
   padding: 13px 12px 13px 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
 }
 .version-row:hover {
   background: var(--glass);

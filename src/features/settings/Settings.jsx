@@ -15,7 +15,11 @@ import {
 } from "../../lib/holidays";
 import { useEffect, useRef, useState } from "react";
 import {
+  Check,
+  ChevronRight,
+  Code2,
   Coffee,
+  Copy,
   Download,
   FolderOpen,
   Info,
@@ -62,6 +66,91 @@ import {
   toggleArgumentPreset,
 } from "../../lib/launchArguments";
 import "./launch-settings.css";
+const LAUNCH_TOKENS = [
+  ["{user}", "玩家名"],
+  ["{uuid}", "玩家 UUID"],
+  ["{version}", "Minecraft 版本"],
+  ["{name}", "实例文件夹名"],
+  ["{minecraft}", "游戏根目录"],
+  ["{verpath}", "实例目录"],
+  ["{verindie}", "实际游戏目录"],
+];
+const JVM_EXAMPLE = '-Dmy.gameDir="' + "$" + '{game_directory}"';
+
+function LaunchArgHelp() {
+  const [copied, setCopied] = useState("");
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  function copyText(value) {
+    if (!navigator.clipboard?.writeText) return;
+    void navigator.clipboard
+      .writeText(value)
+      .then(() => {
+        setCopied(value);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setCopied(""), 1500);
+      })
+      .catch(() => {});
+  }
+  return (
+    <details className="launch-arg-help">
+      <summary>
+        <ChevronRight size={14} className="launch-arg-chevron" />
+        <Code2 size={14} className="launch-arg-summary-icon" />
+        <span>替换标记与填写示例</span>
+        <small className="launch-arg-summary-hint">点一下就能复制</small>
+      </summary>
+      <div className="launch-arg-help-body">
+        <p className="launch-arg-help-lead">
+          这些标记可以直接写进 JVM
+          参数、游戏参数或自定义版本信息里，启动游戏时会自动换成当前实例的内容：
+        </p>
+        <div className="launch-arg-tokens">
+          {LAUNCH_TOKENS.map(([token, label]) => {
+            const done = copied === token;
+            return (
+              <button
+                key={token}
+                type="button"
+                className={`launch-arg-token ${done ? "copied" : ""}`}
+                title={`复制 ${token}`}
+                onClick={() => copyText(token)}
+              >
+                <code>{token}</code>
+                <span>{label}</span>
+                {done ? (
+                  <Check size={12} className="launch-arg-token-icon" />
+                ) : (
+                  <Copy size={12} className="launch-arg-token-icon" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className="launch-arg-example">
+          <div className="launch-arg-example-row">
+            <span className="launch-arg-example-label">JVM 示例</span>
+            <code>{JVM_EXAMPLE}</code>
+            <button
+              type="button"
+              className="launch-arg-copy-btn"
+              title="复制示例"
+              onClick={() => copyText(JVM_EXAMPLE)}
+            >
+              {copied === JVM_EXAMPLE ? <Check size={12} /> : <Copy size={12} />}
+              {copied === JVM_EXAMPLE ? "已复制" : "复制"}
+            </button>
+          </div>
+          <p className="launch-arg-example-foot">
+            路径标记末尾自带分隔符，建议用单引号包裹；也继续兼容{" "}
+            <code>{"$" + "{game_directory}"}</code> 等官方标记。
+          </p>
+        </div>
+      </div>
+    </details>
+  );
+}
+
 export function Settings() {
   const s = useStore();
   const [category, C] = useState(() => (consumeAiSettings() ? "高级" : "启动"));
@@ -286,7 +375,7 @@ export function Settings() {
         >
           {show("启动") &&
             (!q ||
-              "启动 内存 窗口 标题 全屏 Java JVM 隔离 语言 自定义 信息 替换 标记 启动参数 参数".includes(
+              "启动 内存 优化 清理 窗口 标题 全屏 Java JVM 隔离 语言 自定义 信息 替换 标记 启动参数 参数".includes(
                 q,
               )) && (
               <Card className="launch-settings-card">
@@ -421,6 +510,20 @@ export function Settings() {
                       />
                     </Row>
                     <Row
+                      title="启动前自动优化内存"
+                      hint="每次启动游戏前，先帮电脑腾出闲置内存再开游戏。"
+                    >
+                      <Switch
+                        label="启动前自动优化内存"
+                        on={s.settings.optimizeMemoryOnLaunch !== false}
+                        change={(optimizeMemoryOnLaunch) =>
+                          update({ optimizeMemoryOnLaunch })
+                        }
+                      />
+                    </Row>
+                  </div>
+                  <div className="launch-settings-java">
+                    <Row
                       title="自定义版本信息"
                       hint="显示在游戏窗口顶部，支持 {version}、{user} 等标记；下次启动生效，留空保留游戏默认标题。"
                     >
@@ -554,45 +657,19 @@ export function Settings() {
                         )}
                       </div>
                     </Row>
-                    <p className="launch-arg-note">
-                      全局参数在实例未指定同类参数时生效。JVM
-                      参数在主类之前，游戏参数在末尾；空格或换行分隔参数，含空格路径请用引号包裹。内存优先使用上面的设置，避免重复填写
-                      -Xmx / -Xms。
-                    </p>
-                    <details className="launch-arg-help">
-                      <summary>替换标记与填写示例</summary>
-                      <p>
-                        JVM
-                        参数、游戏参数和自定义版本信息支持以下标记，启动时替换为当前实例的值。
-                      </p>
-                      <dl>
-                        {[
-                          ["{user}", "玩家名"],
-                          ["{uuid}", "玩家 UUID"],
-                          ["{version}", "Minecraft 版本"],
-                          ["{name}", "实例文件夹名"],
-                          ["{minecraft}", "游戏根目录"],
-                          ["{verpath}", "实例目录"],
-                          ["{verindie}", "实际游戏目录"],
-                        ].map(([token, label]) => (
-                          <div key={token}>
-                            <dt>{token}</dt>
-                            <dd>{label}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                      <p>
-                        路径标记包含末尾分隔符，建议使用单引号包裹路径。原有的{" "}
-                        <code>{"$" + "{game_directory}"}</code> 等 Minecraft
-                        标记继续支持。
-                      </p>
-                      <p>
-                        JVM 示例：
-                        <code>
-                          {'-Dmy.gameDir="' + "$" + '{game_directory}"'}
-                        </code>
-                      </p>
-                    </details>
+                    <div className="launch-arg-tips">
+                      <Info size={14} className="launch-arg-tips-icon" />
+                      <div>
+                        <span>
+                          实例没单独填参数时，默认用这里的全局参数；多个参数用空格或换行隔开，带空格的路径记得加引号。
+                        </span>
+                        <span>
+                          内存已在上方设置，不用再重复填写 <code>-Xmx</code> /{" "}
+                          <code>-Xms</code>。
+                        </span>
+                      </div>
+                    </div>
+                    <LaunchArgHelp />
                   </div>
                 </div>
               </Card>

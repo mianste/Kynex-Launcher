@@ -49,6 +49,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useShallow } from "zustand/react/shallow";
 import { useStore, guarded } from "../store";
 import {
   api,
@@ -59,6 +60,7 @@ import {
   pickFile,
 } from "../lib/bridge";
 import { formatBytes } from "../lib/toolboxFormat";
+import { warmOptiFineIndex } from "../lib/optifineCache";
 import { Home } from "../features/launch/Home";
 import { warmInstanceResources } from "../features/library/resourcePreviews";
 const Skin = lazy(() =>
@@ -129,13 +131,112 @@ const navigation = [
   { id: "settings", label: "设置", icon: <SettingsIcon /> },
   { id: "help", label: "帮助", icon: <HelpCircle /> },
 ];
+function AppTaskbar({ activeHoliday, openDownloads, importPack }) {
+  const { task, tasks, page, setPage } = useStore(
+    useShallow((state) => ({
+      task: state.task,
+      tasks: state.tasks,
+      page: state.page,
+      setPage: state.setPage,
+    })),
+  );
+  const activeTaskCount = Object.values(tasks).filter((t) => !t.finished).length;
+  return (
+    <footer className="taskbar">
+      <span className="status-dot" />
+      <span className="task-stage" key={task?.stage ?? "ready"}>
+        {task?.stage ?? (desktop ? "KXL 已就绪" : "网页预览 · 示例实例")}
+      </span>
+      {task && (
+        <>
+          <ProgressBar done={task.done} total={task.total} />
+          <code>{task.detail ?? `${task.done}/${task.total}`}</code>
+          {task.done < task.total && !task.error && (
+            <button
+              onClick={() =>
+                guarded(() => api("cancel", { taskId: task?.taskId }))
+              }
+            >
+              取消
+            </button>
+          )}
+        </>
+      )}
+      <button onClick={openDownloads}>
+        <Download size={13} />
+        下载任务
+        {activeTaskCount ? ` (${activeTaskCount})` : ""}
+      </button>
+      <span className="grow" />
+      {activeHoliday && (
+        <button
+          className="holiday-pill"
+          title="节日主题设置"
+          onClick={() => {
+            setPage("settings");
+            window.setTimeout(
+              () =>
+                window.dispatchEvent(
+                  new Event("kynex-open-holiday-settings"),
+                ),
+              30,
+            );
+          }}
+        >
+          <Sparkles size={12} />
+          {activeHoliday.holiday.name}主题
+        </button>
+      )}
+      {page !== "home" && (
+        <button onClick={() => guarded(importPack)}>
+          <PackagePlus size={13} />
+          导入整合包
+        </button>
+      )}
+      <button
+        className="mono"
+        title="查看本次更新日志"
+        onClick={() =>
+          window.dispatchEvent(new Event("kynex-open-changelog"))
+        }
+      >
+        KXL {RELEASE.displayVersion}
+      </button>
+    </footer>
+  );
+}
+
+function AppCompletions() {
+  const { completions, dismissCompletion } = useStore(
+    useShallow((state) => ({
+      completions: state.completions,
+      dismissCompletion: state.dismissCompletion,
+    })),
+  );
+  return (
+    <DownloadCompletions items={completions} dismiss={dismissCompletion} />
+  );
+}
+
 export function App() {
-  const s = useStore();
+  const s = useStore(
+    useShallow((state) => ({
+      page: state.page,
+      settings: state.settings,
+      selected: state.selected,
+      directoryId: state.directoryId,
+      firstInstanceId: state.instances[0]?.id ?? "",
+      setPage: state.setPage,
+      notify: state.notify,
+      refresh: state.refresh,
+      show: state.show,
+    })),
+  );
   useWorkshopEvents();
   const [ready, R] = useState(false);
   useEffect(() => {
     if (!ready || !desktop || !["library", "instance"].includes(s.page)) return;
-    const id = s.selected || s.instances[0]?.id;
+    const id = s.selected || s.firstInstanceId;
     if (!id) return;
     const timer = window.setTimeout(
       () => warmInstanceResources(id, s.directoryId, s.settings.curseforgeKey),
@@ -146,7 +247,7 @@ export function App() {
     ready,
     s.page,
     s.selected,
-    s.instances[0]?.id,
+    s.firstInstanceId,
     s.directoryId,
     s.settings.curseforgeKey,
   ]);
@@ -448,9 +549,9 @@ export function App() {
           });
         }
         tasks[id] = { ...tasks[id], ...task };
-        if (task.error) s.notify(task.error);
+        if (task.error) useStore.getState().notify(task.error);
       }
-      if (completed.length) s.addCompletions(completed);
+      if (completed.length) useStore.getState().addCompletions(completed);
       const active = Object.values(tasks).filter(
         (t) => !t.finished && !t.error,
       );
@@ -461,7 +562,14 @@ export function App() {
     Promise.all([
       image.decode().catch(() => {}),
       desktop
-        ? s.refresh().catch((e) => s.notify(String(e)))
+        ? s
+            .refresh()
+            .then(() => {
+              // 启动即预热 OptiFine 与加载器索引，打开版本安装弹窗直接出结果。
+              void warmOptiFineIndex().catch(() => {});
+              void api("warm_loader_catalogs").catch(() => {});
+            })
+            .catch((e) => s.notify(String(e)))
         : Promise.resolve(),
     ]).finally(() => {
       if (live) R(true);
@@ -478,6 +586,27 @@ export function App() {
           return;
         }
         const event = task;
+        if (event.launchMemoryOptimized) {
+          const freed = event.freedBytes || 0;
+          const loadSuffix =
+            typeof event.beforeLoad === "number" &&
+            typeof event.afterLoad === "number" &&
+            event.beforeLoad !== event.afterLoad
+              ? `（${event.beforeLoad}% → ${event.afterLoad}%）`
+              : "";
+          useStore.getState().addCompletions([
+            {
+              id: `launch-memory-${Date.now()}`,
+              title: "启动前已优化内存",
+              name:
+                freed >= 1024 * 1024
+                  ? `腾出 ${formatBytes(freed)}${loadSuffix}`
+                  : `电脑内存已整理${loadSuffix}`,
+              detail: "",
+            },
+          ]);
+          return;
+        }
         if (event.autoDiagnosis) {
           useDiagnosis.getState().receive(event);
           return;
@@ -562,11 +691,15 @@ export function App() {
   const uiAlpha = `${uiPercent}%`;
   // 保持视频与静态壁纸的模糊层稳定，滑杆只更新面板色；0% 时完全透出壁纸。
   const uiBlur = uiPercent === 0 ? "0px" : "26px";
+  const isTranslucent =
+    (uiPercent < 92 || s.settings.theme === "liquid") &&
+    (displayedWallpaper?.kind ?? background.kind) !== "plain";
   return (
     <main
       ref={appRoot}
       className={`app page-${s.page} ${splash ? "splash-active" : ""} ${displayedWallpaper?.kind === "video" ? "video-wallpaper" : ""}`}
       data-native-window={desktop ? "" : undefined}
+      data-translucent={isTranslucent ? "true" : undefined}
       data-default-wallpaper={
         (displayedWallpaper?.default ??
         (!holidayArtUrl && s.settings.wallpaper === "island"))
@@ -737,69 +870,11 @@ export function App() {
         </Suspense>
       </MotionPage>
       {tasksOpen && <DownloadTasks onClose={() => TasksOpen(false)} />}
-      <footer className="taskbar">
-        <span className="status-dot" />
-        <span className="task-stage" key={s.task?.stage ?? "ready"}>
-          {s.task?.stage ?? (desktop ? "KXL 已就绪" : "网页预览 · 示例实例")}
-        </span>
-        {s.task && (
-          <>
-            <ProgressBar done={s.task.done} total={s.task.total} />
-            <code>{s.task.detail ?? `${s.task.done}/${s.task.total}`}</code>
-            {s.task.done < s.task.total && !s.task.error && (
-              <button
-                onClick={() =>
-                  guarded(() => api("cancel", { taskId: s.task?.taskId }))
-                }
-              >
-                取消
-              </button>
-            )}
-          </>
-        )}
-        <button onClick={openDownloads}>
-          <Download size={13} />
-          下载任务
-          {Object.values(s.tasks).filter((t) => !t.finished).length
-            ? ` (${Object.values(s.tasks).filter((t) => !t.finished).length})`
-            : ""}
-        </button>
-        <span className="grow" />
-        {activeHoliday && (
-          <button
-            className="holiday-pill"
-            title="节日主题设置"
-            onClick={() => {
-              s.setPage("settings");
-              window.setTimeout(
-                () =>
-                  window.dispatchEvent(
-                    new Event("kynex-open-holiday-settings"),
-                  ),
-                30,
-              );
-            }}
-          >
-            <Sparkles size={12} />
-            {activeHoliday.holiday.name}主题
-          </button>
-        )}
-        {s.page !== "home" && (
-          <button onClick={() => guarded(importPack)}>
-            <PackagePlus size={13} />
-            导入整合包
-          </button>
-        )}
-        <button
-          className="mono"
-          title="查看本次更新日志"
-          onClick={() =>
-            window.dispatchEvent(new Event("kynex-open-changelog"))
-          }
-        >
-          KXL {RELEASE.displayVersion}
-        </button>
-      </footer>
+      <AppTaskbar
+        activeHoliday={activeHoliday}
+        openDownloads={openDownloads}
+        importPack={importPack}
+      />
       {drag && (
         <div className="drop-overlay">
           <Upload size={40} />
@@ -814,10 +889,7 @@ export function App() {
       )}
       <Assistant ready={ready && !splash} />
       <Toast />
-      <DownloadCompletions
-        items={s.completions}
-        dismiss={s.dismissCompletion}
-      />
+      <AppCompletions />
       <ReleaseNotices ready={ready && !splash} />
       <HotfixStartup ready={ready && !splash} />
       {splash && <Splash ready={ready} finish={finish} />}

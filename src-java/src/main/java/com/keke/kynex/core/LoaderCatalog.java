@@ -20,19 +20,26 @@ final class LoaderCatalog {
     private static final java.util.Map<String, JsonArray> BUNDLED = new java.util.concurrent.ConcurrentHashMap<>();
     private final GameDownloads downloads;
     private final ForgeInstall forge;
+    private final OptiFineInstall optiFine;
 
     LoaderCatalog(GameDownloads downloads) {
+        this(downloads, new OptiFineInstall(downloads));
+    }
+
+    LoaderCatalog(GameDownloads downloads, OptiFineInstall optiFine) {
         this.downloads = downloads;
         this.forge = new ForgeInstall(downloads);
+        this.optiFine = optiFine;
     }
 
     JsonObject warm(Path root, boolean mirror) throws InterruptedException {
-        var work = new java.util.ArrayList<java.util.concurrent.Callable<JsonArray>>();
+        var work = new java.util.ArrayList<java.util.concurrent.Callable<Object>>();
         for (String loader : java.util.List.of("fabric", "quilt")) {
             for (String type : java.util.List.of("game", "loader")) work.add(() -> list(root, loader, type, mirror, false));
         }
         work.add(() -> forge.versions(root, "1.20.1", "forge", false));
         work.add(() -> forge.versions(root, "1.21.1", "neoforge", false));
+        work.add(() -> optiFine.warm(root, mirror));
         var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
         int ready = 0;
         try {
@@ -52,7 +59,7 @@ final class LoaderCatalog {
         if (loader.equals("vanilla")) return result;
         if (loader.equals("forge") || loader.equals("neoforge")) return forge.versions(root, game, loader, refresh);
         if (loader.equals("optifine")) {
-            for (var item : new OptiFineInstall(downloads).versions(root, game, refresh)) {
+            for (var item : optiFine.versions(root, game, mirror, refresh)) {
                 result.add(required(item.getAsJsonObject(), "value"));
             }
             return result;

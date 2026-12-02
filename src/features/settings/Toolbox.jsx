@@ -599,6 +599,24 @@ export function Toolbox() {
 
         <div className="toolbox-auto-row">
           <div className="toolbox-auto-label">
+            <b>启动游戏前自动优化内存</b>
+            <span>
+              每次点启动游戏时，先帮电脑腾出闲置内存再开游戏，优化完会弹小灵动岛提醒
+            </span>
+          </div>
+          <div className="toolbox-auto-controls">
+            <Switch
+              label="启动游戏前自动优化内存"
+              on={s.settings.optimizeMemoryOnLaunch !== false}
+              change={(optimizeMemoryOnLaunch) =>
+                s.updateSettings({ optimizeMemoryOnLaunch })
+              }
+            />
+          </div>
+        </div>
+
+        <div className="toolbox-auto-row">
+          <div className="toolbox-auto-label">
             <b>内存快满时自动帮我清</b>
             <span>
               电脑内存用到这个比例时，后台悄悄清理一次，省得玩游戏卡顿（3 分钟内只清一次）

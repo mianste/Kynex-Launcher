@@ -1,6 +1,15 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Trash2 } from "lucide-react";
+import {
+  BookOpen,
+  History,
+  MessageSquare,
+  PackageCheck,
+  Sparkles,
+  Trash2,
+  Wand2,
+  Wrench,
+} from "lucide-react";
 import { Button, Card, Badge, ChoiceSelect, Modal } from "../../components/ui";
 import { api, desktop, readableSize } from "../../lib/bridge";
 import { useStore } from "../../store";
@@ -84,30 +93,68 @@ const statuses = {
   migrating: "正在迁移",
   repairing: "正在修复",
 };
+const quickPrompts = [
+  {
+    label: "1.20.1 轻量冒险",
+    value: "做一个 1.20.1 Fabric 轻量冒险整合包，带小地图和优化模组，4GB 内存",
+  },
+  {
+    label: "1.21.1 流畅养老",
+    value: "做一个 1.21.1 Fabric 高帧率建筑养老整合包，带光影支持，4GB 内存",
+  },
+  {
+    label: "科技探索",
+    value: "做一个 1.20.1 Forge 机械动力与探索整合包，6GB 内存",
+  },
+];
+
+function statusTone(status) {
+  if (status === "done") return "ok";
+  if (status === "failed" || status === "cancelled") return "bad";
+  if (status === "awaiting_approval") return "warn";
+  return undefined;
+}
+
 export function PlanCard({ plan, maintenance = false }) {
   const [details, setDetails] = useState(null);
   return (
     <Card className="agent-plan">
-      <h3>{plan.name}</h3>
-      <div className="agent-facts">
-        <Badge>{plan.minecraft}</Badge>
-        <Badge>
-          {plan.loader.type} {plan.loader.version}
-        </Badge>
-        <Badge>{plan.memoryMb} MB</Badge>
-        <Badge>{plan.mods.length} 个模组</Badge>
-        <Badge>预计 {readableSize(plan.estimatedDownloadBytes)}</Badge>
+      <div className="agent-plan-head">
+        <h3>{plan.name}</h3>
+        <div className="agent-facts">
+          <Badge>{plan.minecraft}</Badge>
+          <Badge>
+            {plan.loader.type} {plan.loader.version}
+          </Badge>
+          <Badge>{plan.memoryMb} MB</Badge>
+          <Badge>{plan.mods.length} 个模组</Badge>
+          <Badge>预计 {readableSize(plan.estimatedDownloadBytes)}</Badge>
+        </div>
       </div>
-      <p>
+      <p className="agent-plan-desc">
         {maintenance
           ? "这里先打开当前这套游戏的维护工具。每次改动前，还会请你确认。"
           : "确认后会另建一套游戏，下载需要的文件，并按方案设置。"}
       </p>
-      {plan.mods.length > 0 && (
-        <Button type="button" onClick={() => setDetails("mods")}>
-          查看模组清单（{plan.mods.length}）
-        </Button>
+      {[...plan.notes, ...plan.warnings].length > 0 && (
+        <div className="agent-plan-notes">
+          {[...plan.notes, ...plan.warnings].map((s, i) => (
+            <p className="agent-note" key={i}>
+              {s}
+            </p>
+          ))}
+        </div>
       )}
+      <div className="agent-actions agent-plan-actions">
+        {plan.mods.length > 0 && (
+          <Button type="button" onClick={() => setDetails("mods")}>
+            查看模组清单（{plan.mods.length}）
+          </Button>
+        )}
+        <Button type="button" onClick={() => setDetails("settings")}>
+          资源、汉化和配置详情
+        </Button>
+      </div>
       {details === "mods" && (
         <Modal
           title="模组清单"
@@ -141,14 +188,6 @@ export function PlanCard({ plan, maintenance = false }) {
           ))}
         </Modal>
       )}
-      {[...plan.notes, ...plan.warnings].map((s, i) => (
-        <p className="agent-note" key={i}>
-          {s}
-        </p>
-      ))}
-      <Button type="button" onClick={() => setDetails("settings")}>
-        资源、汉化和配置详情
-      </Button>
       {details === "settings" && (
         <Modal
           title="资源、汉化和配置详情"
@@ -286,21 +325,48 @@ export function AgentPanel() {
       C(null);
     }
   }
+  const currentInstance = s.instances?.find((item) => item.id === s.selected);
+  function attachCurrentInstance() {
+    if (active || busy || !s.selected) return;
+    B(true);
+    void api("agent_attach", {
+      directoryId: s.directoryId,
+      id: s.selected,
+    })
+      .then((v) => {
+        a.receive({
+          taskId: v.task.id,
+          type: "plan",
+          task: v.task,
+        });
+        a.select(v.task.id);
+      })
+      .catch((e) => a.fail(String(e)))
+      .finally(() => B(false));
+  }
   return (
     <section className="agent-panel" aria-labelledby="workshop-title">
-      <header>
-        <h1 id="workshop-title">AI 整合包工坊（测试）</h1>
+      <header className="agent-header">
+        <div className="agent-header-title">
+          <h1 id="workshop-title">AI 整合包工坊（测试）</h1>
+          {currentInstance && (
+            <Badge>
+              当前实例：{currentInstance.name || currentInstance.id}
+            </Badge>
+          )}
+        </div>
         <div className="agent-actions">
           <Button
             type="button"
             onClick={() =>
               window.dispatchEvent(
                 new CustomEvent("kynex-open-guide", {
-                  detail: { page: "workshop" },
+                  detail: { page: "workshop", scope: "workshop" },
                 }),
               )
             }
           >
+            <BookOpen size={14} />
             使用引导
           </Button>
           <Button
@@ -309,6 +375,7 @@ export function AgentPanel() {
               window.dispatchEvent(new Event("kynex-open-assistant"))
             }
           >
+            <MessageSquare size={14} />
             返回对话
           </Button>
         </div>
@@ -316,35 +383,26 @@ export function AgentPanel() {
       <div className="agent-workspace">
         <aside className="agent-sidebar">
           <Card className="agent-controls">
-            <div className="agent-actions">
+            <div className="agent-card-head">
+              <div className="agent-card-title">
+                <Wand2 size={15} />
+                <h2>新建或维护整合包</h2>
+              </div>
+            </div>
+            <div className="agent-quick-entries">
               <TemplateGallery onSelect={R} />
               <ShareImport />
               <Button
                 type="button"
                 disabled={active || busy || !s.selected}
-                onClick={() => {
-                  B(true);
-                  void api("agent_attach", {
-                    directoryId: s.directoryId,
-                    id: s.selected,
-                  })
-                    .then((v) => {
-                      a.receive({
-                        taskId: v.task.id,
-                        type: "plan",
-                        task: v.task,
-                      });
-                      a.select(v.task.id);
-                    })
-                    .catch((e) => a.fail(String(e)))
-                    .finally(() => B(false));
-                }}
+                onClick={attachCurrentInstance}
               >
+                <Wrench size={14} />
                 维护当前实例
               </Button>
             </div>
             <label className="agent-request">
-              想制作什么整合包？
+              <span>想制作什么整合包？</span>
               <textarea
                 value={request}
                 onChange={(e) => R(e.target.value)}
@@ -352,6 +410,18 @@ export function AgentPanel() {
                 disabled={active || busy}
               />
             </label>
+            <div className="agent-prompt-chips" aria-label="快捷示例">
+              {quickPrompts.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  disabled={active || busy}
+                  onClick={() => R(item.value)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
             <label className="agent-automatic">
               <input
                 type="checkbox"
@@ -359,9 +429,9 @@ export function AgentPanel() {
                 onChange={(e) => Automatic(e.target.checked)}
                 disabled={active || busy}
               />
-              确认后自动搭建。启动失败时最多尝试修复三次。
+              <span>确认后自动搭建。启动失败时最多尝试修复三次。</span>
             </label>
-            <div className="agent-actions">
+            <div className="agent-composer-submit">
               <Button
                 type="button"
                 primary
@@ -371,6 +441,7 @@ export function AgentPanel() {
                   void startWorkshop(request, automatic ? "auto" : "confirm")
                 }
               >
+                <Sparkles size={15} />
                 生成计划
               </Button>
             </div>
@@ -381,63 +452,67 @@ export function AgentPanel() {
             </div>
           )}
           <Card className="agent-history">
-            <h2>任务记录（{a.tasks.length}）</h2>
-            {a.tasks.length === 0 && <p>暂无任务</p>}
-            <ul className="agent-task-list">
-              {a.tasks.map((record) => {
-                const name = record.plan?.name || record.request.slice(0, 24);
-                return (
-                  <li key={record.id}>
-                    <button
-                      type="button"
-                      onClick={() => a.select(record.id)}
-                      aria-pressed={a.selected === record.id}
-                    >
-                      <strong>{name}</strong>
-                      <small>{statuses[record.status] || record.status}</small>
-                    </button>
-                    {!running(record.status) && (
-                      <Button
+            <div className="agent-card-head">
+              <div className="agent-card-title">
+                <History size={15} />
+                <h2>任务记录（{a.tasks.length}）</h2>
+              </div>
+            </div>
+            {a.tasks.length === 0 ? (
+              <div className="agent-history-empty">
+                <p>暂无任务</p>
+                <span>生成的整合包方案和维护记录会保留在这里</span>
+              </div>
+            ) : (
+              <ul className="agent-task-list">
+                {a.tasks.map((record) => {
+                  const name = record.plan?.name || record.request.slice(0, 24);
+                  return (
+                    <li key={record.id}>
+                      <button
                         type="button"
-                        title="删除任务记录"
-                        aria-label={"删除任务记录：" + name}
-                        disabled={busy}
-                        onClick={() => setDeleteTask(record)}
+                        onClick={() => a.select(record.id)}
+                        aria-pressed={a.selected === record.id}
                       >
-                        <Trash2 size={16} />
-                      </Button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                        <strong>{name}</strong>
+                        <small>{statuses[record.status] || record.status}</small>
+                      </button>
+                      {!running(record.status) && (
+                        <Button
+                          type="button"
+                          title="删除任务记录"
+                          aria-label={"删除任务记录：" + name}
+                          disabled={busy}
+                          onClick={() => setDeleteTask(record)}
+                        >
+                          <Trash2 size={15} />
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </Card>
         </aside>
         <Card className="agent-detail" key={task?.id || "empty"}>
           {task ? (
             <>
-              {view !== "overview" && (
-                <h2 className="agent-selected-title">
-                  {task.plan?.name || task.request.slice(0, 24)}
-                </h2>
-              )}
-              <div className="agent-status" role="status">
-                <b>{statuses[task.status] || task.status}</b>
-                <span>
-                  已下载 {readableSize(task.budget.downloadedBytes || 0)} / 2 GB
-                </span>
-              </div>
-              {task.status === "translating" && view !== "localization" && (
-                <TranslationProgress task={task} />
-              )}
-              {active && task.status !== "translating" && (
-                <>
-                  <progress
-                    max={Math.max(1, task.steps.length)}
-                    value={task.steps.filter((v) => v.status === "done").length}
-                    aria-label="工坊步骤进度"
-                  />
-                  <p>{a.progress[task.id]?.stage}</p>
+              <div className="agent-detail-header">
+                <div className="agent-detail-heading">
+                  <h2 className="agent-selected-title">
+                    {task.plan?.name || task.request.slice(0, 28)}
+                  </h2>
+                  <div className="agent-status" role="status">
+                    <Badge tone={statusTone(task.status)}>
+                      {statuses[task.status] || task.status}
+                    </Badge>
+                    <span className="agent-budget-chip">
+                      已下载 {readableSize(task.budget.downloadedBytes || 0)} / 2 GB
+                    </span>
+                  </div>
+                </div>
+                {active && task.status !== "translating" && (
                   <Button
                     type="button"
                     onClick={() =>
@@ -448,7 +523,22 @@ export function AgentPanel() {
                   >
                     停止任务
                   </Button>
-                </>
+                )}
+              </div>
+              {task.status === "translating" && view !== "localization" && (
+                <TranslationProgress task={task} />
+              )}
+              {active && task.status !== "translating" && (
+                <div className="agent-progress-banner">
+                  <progress
+                    max={Math.max(1, task.steps.length)}
+                    value={task.steps.filter((v) => v.status === "done").length}
+                    aria-label="工坊步骤进度"
+                  />
+                  {a.progress[task.id]?.stage && (
+                    <p>{a.progress[task.id]?.stage}</p>
+                  )}
+                </div>
               )}
               <nav className="agent-tabs" aria-label="任务详情">
                 {taskViews
@@ -637,9 +727,31 @@ export function AgentPanel() {
               )}
             </>
           ) : (
-            <p className="agent-empty">
-              生成计划或选择任务后，在这里查看详情。
-            </p>
+            <div className="agent-empty-state">
+              <div className="agent-empty-emblem" aria-hidden="true">
+                <PackageCheck size={28} />
+              </div>
+              <p className="agent-empty">
+                生成计划或选择任务后，在这里查看详情。
+              </p>
+              <div className="agent-guide-cards">
+                <article className="agent-guide-card">
+                  <span>01</span>
+                  <b>说说你想玩啥</b>
+                  <p>写上版本和想玩的风格，或者直接挑个现成模板，AI 帮你找齐能用的模组。</p>
+                </article>
+                <article className="agent-guide-card">
+                  <span>02</span>
+                  <b>点确认自动装好</b>
+                  <p>帮你单独建好游戏、把模组和文件全下齐、顺手调好设置，改之前还会先留备份。</p>
+                </article>
+                <article className="agent-guide-card">
+                  <span>03</span>
+                  <b>汉化修错都能管</b>
+                  <p>模组没中文可以一键补翻译，进不去游戏能帮你查是哪个模组炸了，还能打包发给朋友。</p>
+                </article>
+              </div>
+            </div>
           )}
         </Card>
       </div>
