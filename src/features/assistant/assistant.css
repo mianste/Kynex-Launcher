@@ -931,7 +931,7 @@
 .assistant-panel[data-history="true"] > .assistant-compose { visibility: hidden; }
 .assistant-history { position: absolute; inset: 58px 0 0; z-index: 4; display: flex; flex-direction: column; padding: 14px 16px; background: var(--glass); gap: 12px; }
 .assistant-history > header, .assistant-history > footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.assistant-history-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.assistant-history-list { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .assistant-history-list > article { display: flex; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .assistant-history-title { flex: 1; min-width: 0; padding: 8px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 10px; color: var(--text); overflow-wrap: anywhere; }
 .assistant-history-title[aria-current="true"] { border-color: var(--accent); background: var(--control-selected); }

@@ -90,7 +90,7 @@ final class ResourceVersions {
                     || !extension(text(entry, "fileName", ""), kind) || is(entry.get("isAvailable"), false)
                     || is(entry.get("isServerPack"), true)) throw new IOException("找不到指定的前置版本");
                 network.rememberVersion(source, exact, entry);
-                var row = curseRow(entry, game, loader, kind, false);
+                var row = curseRow(entry, game, loader, kind, is(request.get("webOnly"), true));
                 if (showDependencies) attachDependencies(List.of(row),
                     Map.of(exact, ProjectInstaller.requiredDependencies(entry, true)), source, request);
                 return response(List.of(row), paged, null, 1L, false);
@@ -115,8 +115,10 @@ final class ResourceVersions {
                     String filename = text(entry, "fileName", "");
                     if (!extension(filename, kind) || !entry.has("id") || is(entry.get("isAvailable"), false)
                         || is(entry.get("isServerPack"), true)) continue;
+                    boolean requestWebOnly = is(request.get("webOnly"), true);
+                    if (!kind.equals("worlds") && (requestWebOnly || !hasVerifiableCurseDownload(entry))) continue;
                     if (!response.stale()) network.rememberVersion(source, entry.get("id").getAsString(), entry);
-                    var row = curseRow(entry, game, loader, kind, is(request.get("webOnly"), true));
+                    var row = curseRow(entry, game, loader, kind, requestWebOnly);
                     rows.add(row);
                     if (showDependencies) dependencies.put(text(row, "id", ""), ProjectInstaller.requiredDependencies(entry, true));
                 }
@@ -392,11 +394,19 @@ final class ResourceVersions {
         row.add("gameVersions", games);
         row.add("loaders", loaders);
         row.addProperty("compatible", compatible(kind, game, LOADERS.containsKey(loader) ? loader : "", games, loaders));
-        if (kind.equals("worlds") && (webOnly || ResourceCatalog.https(text(entry, "downloadUrl", "")) == null)) {
+        boolean missingUrl = ResourceCatalog.https(text(entry, "downloadUrl", "")) == null;
+        if (webOnly || !hasVerifiableCurseDownload(entry)) {
             row.addProperty("webOnly", true);
-            if (webOnly) row.addProperty("webOnlyReason", "作者未开放第三方下载");
+            row.addProperty("webOnlyReason", webOnly || missingUrl ? "作者未开放第三方下载" : "来源未提供可校验文件");
         }
         return row;
+    }
+
+    private static boolean hasVerifiableCurseDownload(JsonObject entry) {
+        if (ResourceCatalog.https(text(entry, "downloadUrl", "")) == null) return false;
+        return array(entry.get("hashes")).asList().stream()
+            .map(LaunchManifest::object)
+            .anyMatch(item -> number(item, "algo", 0) == 1 && text(item, "value", "").matches("[a-fA-F0-9]{40}"));
     }
 
     private static boolean compatible(String kind, String game, String loader, JsonArray games, JsonArray loaders) {

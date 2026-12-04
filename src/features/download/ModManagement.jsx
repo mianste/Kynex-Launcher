@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useRef, useId } from "react";
-import { RefreshCw } from "lucide-react";
+import { ChevronDown, RefreshCw } from "lucide-react";
 import { api, desktop, external, pickFile, saveFile } from "../../lib/bridge";
 import { guarded, useStore } from "../../store";
 import { useModUpdateState } from "../../lib/modUpdateState";
@@ -8,6 +8,14 @@ import { localizeProject } from "./modLocalization";
 import { ResourceGallery } from "./ResourceGallery";
 import { preferredVersion, requirementsCatalog, requirementsQuery, versionCatalog, versionQuery } from "./versionCatalog";
 import "./resourceVersions.css";
+const CURSEFORGE_SECTIONS = {
+  mods: "mc-mods",
+  resourcepacks: "texture-packs",
+  shaderpacks: "shaders",
+  datapacks: "data-packs",
+  modpacks: "modpacks",
+  worlds: "worlds",
+};
 export function ResourceVersionPicker({
   project,
   id,
@@ -65,15 +73,23 @@ export function ResourceVersionPicker({
   const [schematic, Schematic] = useState(seed?.schematic);
   const generation = useRef(0);
   const chosen = rows.find((v) => v.id === selected);
-  const originalPage = map ? project.page_url : undefined;
+  const projectPage =
+    project.page_url ||
+    (project.source === "curseforge" &&
+    project.slug &&
+    CURSEFORGE_SECTIONS[kind]
+      ? `https://www.curseforge.com/minecraft/${CURSEFORGE_SECTIONS[kind]}/${encodeURIComponent(project.slug)}`
+      : undefined);
+  const originalPage = map ? projectPage : undefined;
+  const webOnlyChosen = !!chosen?.webOnly;
   const manualPage =
     manualDownload ||
-    (chosen?.webOnly && originalPage
-      ? originalPage.replace(/\/$/, "") +
+    (webOnlyChosen && projectPage
+      ? projectPage.replace(/\/$/, "") +
         "/files/" +
         encodeURIComponent(chosen.id)
       : undefined);
-  const canDownload = !!chosen && !chosen.webOnly;
+  const canDownload = !!chosen && !webOnlyChosen;
   const targetGame = map
     ? s.instances.find((instance) => instance.id === id)?.version
     : undefined;
@@ -98,6 +114,10 @@ export function ResourceVersionPicker({
   const notes = checkedRequirements?.notes ?? [];
   const requirementBusy = !!requirementKey && !checkedRequirements && !currentRequirements;
   const requirementError = currentRequirements?.error || "";
+  const effectiveWebOnly = webOnlyChosen || !!checkedRequirements?.webOnly;
+  const effectiveDownloadable = canDownload && !checkedRequirements?.webOnly;
+  const effectiveManualPage =
+    manualPage || (effectiveWebOnly && projectPage ? projectPage : undefined);
   const missing = (checkedRequirements?.dependencies ?? []).filter((dependency) => !dependency.installed);
   const needsDependencyWorld = kind === "datapacks" && !world && missing.some((dependency) => dependency.kind === "datapacks");
   const capture = () => ({ rows, selected, nextOffset });
@@ -249,10 +269,16 @@ export function ResourceVersionPicker({
       {requirementBusy && !dependencies.length && <p role="status">正在检查此版本的前置资源…</p>}
       {requirementError && (
         <div className="notice error">
-          前置检查失败：{requirementError}
+          <span>前置检查失败：{requirementError}</span>
           <Button onClick={() => RetryRequirements((n) => n + 1)}>
             重试前置检查
           </Button>
+        </div>
+      )}
+      {webOnlyChosen && (
+        <div className="notice" role="status">
+          {chosen.webOnlyReason || "作者未开放第三方下载"}
+          ，无法通过启动器直接下载，可前往原下载页获取后手动放入对应文件夹。
         </div>
       )}
       {!!dependencies.length && (
@@ -327,10 +353,10 @@ export function ResourceVersionPicker({
             <Button primary onClick={() => openSchematic(schematic)}>
               前往投影下载
             </Button>
-          ) : map && !busy && !canDownload && (manualPage || unavailable) ? (
+          ) : map && !busy && !effectiveDownloadable && (effectiveManualPage || unavailable) ? (
             <>
-              {manualPage && (
-                <Button onClick={() => guarded(() => external(manualPage))}>
+              {effectiveManualPage && (
+                <Button onClick={() => guarded(() => external(effectiveManualPage))}>
                   打开下载页
                 </Button>
               )}
@@ -343,11 +369,15 @@ export function ResourceVersionPicker({
                 导入地图压缩包
               </Button>
             </>
+          ) : !map && !busy && effectiveWebOnly && effectiveManualPage ? (
+            <Button primary onClick={() => guarded(() => external(effectiveManualPage))}>
+              打开下载页
+            </Button>
           ) : (
             <>
               <Button
                 busy={saving}
-                disabled={busy || installing || !canDownload}
+                disabled={busy || installing || !effectiveDownloadable}
                 onClick={() => void saveSelected()}
               >
                 另存为
@@ -359,7 +389,7 @@ export function ResourceVersionPicker({
                   busy ||
                   saving ||
                   installing ||
-                  !canDownload ||
+                  !effectiveDownloadable ||
                   chosen.compatible === false ||
                   requirementBusy ||
                   !!requirementError ||
@@ -534,8 +564,15 @@ export function ResourceVersionPicker({
                           : "作者未标注"}
                       </p>
                       {gameVersions.length > 3 && (
-                        <details>
-                          <summary>查看全部游戏版本</summary>
+                        <details className="resource-version-games-more">
+                          <summary>
+                            <span>查看全部游戏版本</span>
+                            <ChevronDown
+                              size={14}
+                              className="resource-version-chevron"
+                              aria-hidden="true"
+                            />
+                          </summary>
                           <p>{gameVersions.join("、")}</p>
                         </details>
                       )}

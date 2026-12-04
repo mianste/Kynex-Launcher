@@ -70,33 +70,48 @@ final class ProjectInstaller {
         return WorkshopPlans.json("dependencies", rows);
     }
 
+    private static final class WebOnlyReleaseException extends IOException {
+        WebOnlyReleaseException(String message) { super(message); }
+    }
+
     JsonObject requirements(Path root, Path dataRoot, JsonObject request) throws IOException, InterruptedException {
         String kind = required(request, "kind");
         var notes = new JsonArray();
         var dependencies = new JsonArray();
+        boolean webOnly = false;
         if (kind.equals("modpacks")) notes.add("整合包按自身清单安装游戏、加载器与资源。");
         else if (kind.equals("worlds")) notes.add("地图会作为新存档导入，已有存档会保留。");
         else {
             boolean cf = "curseforge".equals(text(request, "source", ""));
             Environment env = environment(root, request);
-            Release selected = resolve(request, wanted(request, cf), env, true);
-            for (Dependency state : directDependencies(root, dataRoot, request, selected, env, cf)) {
-                Release dependency = state.release();
-                var row = new JsonObject();
-                row.addProperty("project_id", dependency.project());
-                if (state.pinned()) row.addProperty("versionId", dependency.version());
-                row.addProperty("kind", dependency.kind());
-                row.addProperty("name", dependency.name());
-                row.addProperty("source", cf ? "curseforge" : "modrinth");
-                row.addProperty("installed", state.installed());
-                dependencies.add(row);
+            Release selected;
+            try {
+                selected = resolve(request, wanted(request, cf), env, true);
+            } catch (WebOnlyReleaseException restricted) {
+                selected = null;
+                webOnly = true;
+                notes.add("作者未向启动器开放此文件的第三方下载，请前往原下载页手动获取。");
             }
-            if (kind.equals("shaderpacks")) notes.add("请在游戏的视频设置中启用光影。需要与实例兼容的 Iris、Oculus 或 OptiFine。");
-            if (dependencies.isEmpty() && List.of("resourcepacks", "datapacks").contains(kind)) notes.add("此版本未声明必需前置。");
+            if (selected != null) {
+                for (Dependency state : directDependencies(root, dataRoot, request, selected, env, cf)) {
+                    Release dependency = state.release();
+                    var row = new JsonObject();
+                    row.addProperty("project_id", dependency.project());
+                    if (state.pinned()) row.addProperty("versionId", dependency.version());
+                    row.addProperty("kind", dependency.kind());
+                    row.addProperty("name", dependency.name());
+                    row.addProperty("source", cf ? "curseforge" : "modrinth");
+                    row.addProperty("installed", state.installed());
+                    dependencies.add(row);
+                }
+                if (kind.equals("shaderpacks")) notes.add("请在游戏的视频设置中启用光影。需要与实例兼容的 Iris、Oculus 或 OptiFine。");
+                if (dependencies.isEmpty() && List.of("resourcepacks", "datapacks").contains(kind)) notes.add("此版本未声明必需前置。");
+            }
         }
         var result = new JsonObject();
         result.add("notes", notes);
         result.add("dependencies", dependencies);
+        if (webOnly) result.addProperty("webOnly", true);
         return result;
     }
 
@@ -429,8 +444,11 @@ final class ProjectInstaller {
     private static Release checked(String project, String version, String kind, String name, String icon, String filename,
                                    String url, String hash, long size, List<Wanted> required) throws IOException {
         LaunchManifest.safeName(filename);
-        if (!hash.matches("[a-fA-F0-9]{40}") || ResourceCatalog.https(url) == null || version.isEmpty()) {
-            throw new IOException("资源来源未提供可验证的下载文件：" + name);
+        if (ResourceCatalog.https(url) == null) {
+            throw new WebOnlyReleaseException("作者未开放此文件的第三方下载：" + name);
+        }
+        if (!hash.matches("[a-fA-F0-9]{40}") || version.isEmpty()) {
+            throw new WebOnlyReleaseException("资源来源未提供可验证的下载文件：" + name);
         }
         return new Release(project, version, kind, name, icon, filename, url, hash, size, required);
     }

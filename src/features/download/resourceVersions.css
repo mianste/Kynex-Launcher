@@ -83,6 +83,7 @@
 }
 .resource-version-list {
   max-height: 344px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -142,6 +143,7 @@
 }
 .resource-version-detail {
   max-height: 372px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 8px;
@@ -186,10 +188,44 @@
   margin-top: 8px;
 }
 .resource-version-games summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   width: fit-content;
+  padding: 4px 10px 4px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--accent);
   font-size: 12px;
+  font-weight: 550;
+  line-height: 1.4;
   cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 160ms var(--motion-standard),
+    border-color 160ms var(--motion-standard),
+    transform 190ms var(--motion-spring);
+}
+.resource-version-games summary::-webkit-details-marker,
+.resource-version-games summary::marker {
+  display: none;
+  content: "";
+}
+.resource-version-games summary:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
+}
+.resource-version-games summary:active {
+  transform: scale(0.97);
+}
+.resource-version-games .resource-version-chevron {
+  flex-shrink: 0;
+  transition: transform 240ms var(--motion-spring);
+}
+.resource-version-games details[open] .resource-version-chevron {
+  transform: rotate(180deg);
 }
 .resource-version-requirements {
   border-top: 1px solid var(--line);
@@ -223,6 +259,18 @@
   padding: 0;
   background: transparent;
   color: var(--text2);
+}
+.resource-version-requirements .notice.error,
+.resource-version-catalogue .notice.error {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+}
+.resource-version-requirements .notice.error > .btn,
+.resource-version-catalogue .notice.error > .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .resource-version-catalogue > .btn {
   margin-top: 12px;

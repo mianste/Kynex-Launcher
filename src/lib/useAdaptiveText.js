@@ -66,9 +66,11 @@ function classifyMutation(records) {
  */
 export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
   const cachedImage = useRef();
-  const cachedStatic = useRef({ key: "", pixels: null, width: 240, height: 160 });
+  const cachedStatic = useRef(new Map());
   const inkDecisions = useRef(new Map());
   const lastAppearance = useRef("");
+  const updateRef = useRef(null);
+  const firstPageRun = useRef(true);
   useLayoutEffect(() => {
     const app = root.current;
     if (!app) return;
@@ -84,10 +86,12 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
     const appearance = JSON.stringify([wallpaper, opacity, theme]);
     if (lastAppearance.current !== appearance) {
       decisions.clear();
-      cachedStatic.current = { key: "", pixels: null, width: 240, height: 160 };
+      cachedStatic.current.clear();
       lastAppearance.current = appearance;
     }
     let settlingTimer = 0;
+    let warmScaleIdle = 0;
+    let warmScaleTimer = 0;
     const activeBackdrop =
       app.querySelector('.wallpaper-frame[data-active="true"]') ?? app;
     const background = activeBackdrop.querySelector(".wallpaper");
@@ -155,23 +159,19 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
           ? source.videoHeight
           : source?.naturalHeight;
         if (source && width && sourceHeight && wallpaper !== "plain") {
-          const settledScale = app.classList.contains("page-home") ? 1 : 1.045;
-          const wallpaperBox = {
-            left: box.left - (box.width * (settledScale - 1)) / 2,
-            top: box.top - (box.height * (settledScale - 1)) / 2,
-            width: box.width * settledScale,
-            height: box.height * settledScale,
-          };
-          const sampleKey = isVideo
-            ? ""
-            : `${url}|${canvas.width}x${canvas.height}|${Math.round(box.width)}x${Math.round(box.height)}|${settledScale}`;
-          if (
-            !isVideo &&
-            cachedStatic.current.pixels &&
-            cachedStatic.current.key === sampleKey
-          ) {
-            pixels = cachedStatic.current.pixels;
-          } else {
+          const sampleForScale = (settledScale) => {
+            const sampleKey = isVideo
+              ? ""
+              : `${url}|${canvas.width}x${canvas.height}|${Math.round(box.width)}x${Math.round(box.height)}|${settledScale}`;
+            if (!isVideo && cachedStatic.current.has(sampleKey)) {
+              return cachedStatic.current.get(sampleKey);
+            }
+            const wallpaperBox = {
+              left: box.left - (box.width * (settledScale - 1)) / 2,
+              top: box.top - (box.height * (settledScale - 1)) / 2,
+              width: box.width * settledScale,
+              height: box.height * settledScale,
+            };
             const scale = Math.max(
               wallpaperBox.width / width,
               wallpaperBox.height / sourceHeight,
@@ -192,14 +192,45 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
               width * scale * sx,
               sourceHeight * scale * sy,
             );
-            pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            const sampled = ctx.getImageData(
+              0,
+              0,
+              canvas.width,
+              canvas.height,
+            ).data;
             if (!isVideo) {
-              cachedStatic.current = {
-                key: sampleKey,
-                pixels,
-                width: canvas.width,
-                height: canvas.height,
+              if (cachedStatic.current.size >= 4) {
+                cachedStatic.current.clear();
+              }
+              cachedStatic.current.set(sampleKey, sampled);
+            }
+            return sampled;
+          };
+          const settledScale = app.classList.contains("page-home") ? 1 : 1.045;
+          pixels = sampleForScale(settledScale);
+          // Pre-warm the alternate scale (Home 1 <-> subpages 1.045) in idle time
+          // so the very first switch off Home never stalls on drawImage + getImageData.
+          if (!isVideo && !warmScaleIdle && !warmScaleTimer) {
+            const alternateScale = settledScale === 1 ? 1.045 : 1;
+            const alternateKey = `${url}|${canvas.width}x${canvas.height}|${Math.round(box.width)}x${Math.round(box.height)}|${alternateScale}`;
+            if (!cachedStatic.current.has(alternateKey)) {
+              const warmAlternate = () => {
+                warmScaleIdle = 0;
+                warmScaleTimer = 0;
+                if (!live || document.hidden) return;
+                try {
+                  sampleForScale(alternateScale);
+                } catch {
+                  /* ignore */
+                }
               };
+              if (window.requestIdleCallback) {
+                warmScaleIdle = window.requestIdleCallback(warmAlternate, {
+                  timeout: 800,
+                });
+              } else {
+                warmScaleTimer = window.setTimeout(warmAlternate, 120);
+              }
             }
           }
         }
@@ -459,9 +490,10 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
       }
     };
     // Compute synchronously so the first painted frame already has the final ink.
+    updateRef.current = update;
     update(true);
     const onImageReady = () => {
-      cachedStatic.current = { key: "", pixels: null, width: 240, height: 160 };
+      cachedStatic.current.clear();
       update();
     };
     image?.addEventListener("load", onImageReady);
@@ -534,7 +566,7 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
       attributeFilter: ["data-theme"],
     });
     const onResize = () => {
-      cachedStatic.current = { key: "", pixels: null, width: 240, height: 160 };
+      cachedStatic.current.clear();
       scheduleCoalesced();
     };
     window.addEventListener("resize", onResize, { passive: true });
@@ -558,10 +590,14 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
     video?.addEventListener("seeked", onVideoFrame);
     return () => {
       live = false;
+      if (updateRef.current === update) updateRef.current = null;
       image?.removeEventListener("load", onImageReady);
       image?.removeEventListener("error", onImageReady);
       window.clearTimeout(settlingTimer);
       window.clearTimeout(coalesceTimer);
+      window.clearTimeout(warmScaleTimer);
+      if (warmScaleIdle && window.cancelIdleCallback)
+        window.cancelIdleCallback(warmScaleIdle);
       if (interval) window.clearInterval(interval);
       video?.removeEventListener("loadeddata", onVideoFrame);
       video?.removeEventListener("seeked", onVideoFrame);
@@ -576,5 +612,13 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
       app.removeEventListener("scroll", onScroll, true);
       app.removeEventListener("scrollend", onScrollEnd, true);
     };
-  }, [root, wallpaper, opacity, page, theme]);
+  }, [root, wallpaper, opacity, theme]);
+
+  useLayoutEffect(() => {
+    if (firstPageRun.current) {
+      firstPageRun.current = false;
+      return;
+    }
+    updateRef.current?.(true);
+  }, [page]);
 }

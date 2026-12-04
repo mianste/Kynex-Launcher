@@ -1,3 +1,9 @@
+# v2.3.7
+
+- 更新了新功能，修复了bug。凌晨三点还在打磨下拉动效和滚动条，已经彻底清醒了
+
+[下载 v2.3.7](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.3.7)
+
 # v2.3.6
 
 - 更新了新功能，修复了bug。凌晨两点半调完切页流畅度，准备喝口水睡觉

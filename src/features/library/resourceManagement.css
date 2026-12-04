@@ -149,6 +149,6 @@
 .loader-query-retry { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; font-size: 12px; }
 .resource-selection-bar > span { font-size: 12px; }
 .resource-selection-bar .btn { box-shadow: none; border-radius: 4px; }
-.resource-delete-files { max-height: 220px; overflow: auto; margin-top: 16px; padding-inline-start: 22px; }
+.resource-delete-files { max-height: 220px; overflow-x: hidden; overflow-y: auto; margin-top: 16px; padding-inline-start: 22px; }
 .resource-delete-files li { overflow-wrap: anywhere; margin-block: 4px; }
 .resource-delete-dialog .resource-delete-confirm { background: var(--bad); color: var(--white); }

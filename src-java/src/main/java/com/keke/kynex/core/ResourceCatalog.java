@@ -214,6 +214,15 @@ final class ResourceCatalog {
         for (var item : requireRows(reply, "data", "CurseForge")) {
             var row = object(item);
             if (!matches(query, row, "name", "slug", "summary") || !row.has("id")) continue;
+            boolean closed = LaunchManifest.is(row.get("allowModDistribution"), false);
+            if (!kind.equals("world")) {
+                if (closed) continue;
+                if (row.get("latestFiles") instanceof JsonArray latest && !latest.isEmpty()
+                    && latest.asList().stream().map(LaunchManifest::object)
+                        .noneMatch(file -> https(text(file, "downloadUrl", "")) != null)) {
+                    continue;
+                }
+            }
             var hit = new JsonObject();
             hit.add("project_id", row.get("id"));
             hit.addProperty("project_type", kind);
@@ -235,14 +244,17 @@ final class ResourceCatalog {
                 if (full != null || small != null) screenshots.add(gallery(full == null ? small : full, small, text(picture, "title", "")));
             }
             hit.add("gallery", screenshots);
+            String website = https(text(object(row.get("links")), "websiteUrl", ""));
+            if (website != null) hit.addProperty("page_url", website);
+            if (closed) {
+                hit.addProperty("download_state", "closed");
+                hit.addProperty("download_note", "作者暂未向启动器开放文件，请查看原页。");
+            }
             if (kind.equals("world")) {
                 for (var author : array(row.get("authors"))) {
                     if (copy(hit, "author", object(author), "name")) break;
                 }
-                hit.addProperty("page_url", https(text(object(row.get("links")), "websiteUrl", "")));
-                boolean closed = LaunchManifest.is(row.get("allowModDistribution"), false);
-                hit.addProperty("download_state", closed ? "closed" : "check");
-                if (closed) hit.addProperty("download_note", "作者暂未向启动器开放文件，请查看原页。");
+                if (!closed) hit.addProperty("download_state", "check");
             }
             hits.add(hit);
         }
@@ -417,7 +429,7 @@ final class ResourceCatalog {
     private static String key(JsonObject request) throws IOException {
         var value = new JsonObject();
         for (String field : List.of("game", "kind", "loader", "page", "query", "queryPolicy", "source", "tag")) {
-            if (field.equals("queryPolicy")) value.addProperty(field, 5);
+            if (field.equals("queryPolicy")) value.addProperty(field, 6);
             else value.add(field, request.has(field) ? request.get(field) : JsonNull.INSTANCE);
         }
         try {

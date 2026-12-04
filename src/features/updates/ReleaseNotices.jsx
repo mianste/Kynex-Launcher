@@ -85,10 +85,13 @@ export function ReleaseNotices({ ready }) {
   }, [ready]);
   useEffect(() => {
     if (!ready || !desktop || (!automatic && !startupCheck)) return;
-    void check();
-    if (!automatic) return;
+    const initial = window.setTimeout(() => void check(), 1800);
+    if (!automatic) return () => window.clearTimeout(initial);
     const timer = window.setInterval(() => void check(), 30 * 60 * 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(timer);
+    };
   }, [ready, automatic, startupCheck, check]);
   useEffect(() => {
     const openLog = () => setLog(true);

@@ -20,6 +20,7 @@ export function requirementsQuery(query, versionId, world) {
     directoryId: query.directoryId,
     kind: query.kind,
     project: query.project,
+    name: query.name,
     source: query.source,
     curseforgeKey: query.curseforgeKey,
     versionId,
@@ -32,6 +33,7 @@ export function versionQuery(project, params) {
     ...params,
     directoryId: params.directoryId || undefined,
     project: project.project_id,
+    name: project.title || undefined,
     source: project.source || "modrinth",
     webOnly:
       (project.source === "curseforge" &&

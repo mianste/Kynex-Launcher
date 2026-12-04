@@ -278,6 +278,74 @@ final class ResourceMigrationTest {
         assertEquals("HD_U_I7_pre1", list.get(1).getAsJsonObject().get("value").getAsString());
     }
 
+    @Test
+    void excludesCurseForgeResourcePacksWithoutDirectDownloadLinks(@TempDir Path temporary) throws Exception {
+        Path root = temporary.toRealPath();
+        Path instance = Files.createDirectories(root.resolve("instances/test"));
+        Files.writeString(instance.resolve("kxl.json"),
+            "{\"id\":\"test\",\"version\":\"1.20.1\",\"loader\":\"fabric\",\"settings\":{\"isolation\":\"all\"}}");
+        var network = new CatalogNetwork((url, timeout, limit, image, key) -> {
+            String path = url.getPath();
+            if (path.endsWith("/mods/search")) {
+                return bytes("""
+                    {"data":[
+                      {"id":226375,"name":"Xray Ultimate","slug":"xray-ultimate","summary":"closed","downloadCount":1000,
+                       "allowModDistribution":false,"latestFiles":[{"id":555001,"downloadUrl":null}]},
+                      {"id":226376,"name":"No Link Pack","slug":"no-link","summary":"missing url","downloadCount":900,
+                       "allowModDistribution":true,"latestFiles":[{"id":555002,"downloadUrl":null}]},
+                      {"id":226377,"name":"Open Pack","slug":"open-pack","summary":"ok","downloadCount":800,
+                       "allowModDistribution":true,"latestFiles":[{"id":555003,"downloadUrl":"https://edge.forgecdn.net/open.zip"}]}
+                    ],"pagination":{"totalCount":3}}
+                    """);
+            }
+            if (path.endsWith("/mods/226375/files")) {
+                return bytes("""
+                    {"data":[
+                      {"id":555001,"modId":226375,"displayName":"Xray_Ultimate_1.21_v5.2.2.zip",
+                       "fileName":"Xray_Ultimate_1.21_v5.2.2.zip","fileDate":"2025-01-11T00:00:00Z","releaseType":1,
+                       "downloadUrl":null,"hashes":[{"algo":1,"value":"356a192b7913b04c54574d18c28d46e6395428ab"}],
+                       "gameVersions":["1.20.1","1.21"],"dependencies":[]},
+                      {"id":555009,"modId":226375,"displayName":"Xray_Open.zip",
+                       "fileName":"Xray_Open.zip","fileDate":"2025-01-10T00:00:00Z","releaseType":1,
+                       "downloadUrl":"https://edge.forgecdn.net/files/555/9/Xray_Open.zip",
+                       "hashes":[{"algo":1,"value":"356a192b7913b04c54574d18c28d46e6395428ab"}],
+                       "gameVersions":["1.20.1"],"dependencies":[]}
+                    ],"pagination":{"totalCount":2}}
+                    """);
+            }
+            if (path.endsWith("/mods/226375/files/555001")) {
+                return bytes("""
+                    {"data":{"id":555001,"modId":226375,"displayName":"Xray_Ultimate_1.21_v5.2.2.zip",
+                    "fileName":"Xray_Ultimate_1.21_v5.2.2.zip","fileDate":"2025-01-11T00:00:00Z","releaseType":1,
+                    "downloadUrl":null,"hashes":[{"algo":1,"value":"356a192b7913b04c54574d18c28d46e6395428ab"}],
+                    "gameVersions":["1.20.1","1.21"],"dependencies":[]}}
+                    """);
+            }
+            throw new IOException("Unexpected fixture request: " + url);
+        });
+        var catalog = new ResourceCatalog(network);
+        var search = catalog.search(root, json("""
+            {"kind":"resourcepack","source":"curseforge","page":0}
+            """)).getAsJsonArray("hits");
+        assertEquals(1, search.size());
+        assertEquals(226377, search.get(0).getAsJsonObject().get("project_id").getAsInt());
+
+        var versions = new ResourceVersions(network, catalog);
+        var list = versions.list(root, json("""
+            {"id":"test","source":"curseforge","kind":"resourcepacks","project":"226375","paged":true}
+            """)).getAsJsonObject().getAsJsonArray("versions");
+        assertEquals(1, list.size());
+        assertEquals("555009", list.get(0).getAsJsonObject().get("id").getAsString());
+
+        var installer = new ProjectInstaller(new GameDownloads(url -> new ByteArrayInputStream(new byte[0])), network, catalog);
+        var req = installer.requirements(root, root, json("""
+            {"id":"test","source":"curseforge","kind":"resourcepacks","project":"226375","versionId":"555001"}
+            """));
+        assertTrue(req.get("webOnly").getAsBoolean());
+        assertTrue(req.getAsJsonArray("dependencies").isEmpty());
+        assertFalse(req.getAsJsonArray("notes").isEmpty());
+    }
+
     private static JsonObject json(String text) { return JsonFiles.JSON.fromJson(text, JsonObject.class); }
     private static byte[] bytes(String text) { return text.getBytes(StandardCharsets.UTF_8); }
 }

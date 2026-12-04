@@ -116,7 +116,8 @@
 .app .page-content.home {
   inset: 112px 0 35px;
   padding: 0 28px 22px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   scrollbar-width: none;
 }
 .app .page-content.home::-webkit-scrollbar {
@@ -759,6 +760,7 @@
   padding-top: 2px;
 }
 .settings-page .settings-content {
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -1055,6 +1057,7 @@
   color: #3e5668;
 }
 .app .music-panel.platform-mode .music-sidebar {
+  overflow-x: hidden;
   overflow-y: auto;
 }
 .app:not(.page-home) .music-shell.compact {
@@ -1235,6 +1238,7 @@
   grid-template-columns: 190px minmax(0, 1fr);
 }
 .app .native-mode .music-sidebar {
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -1301,7 +1305,8 @@
 }
 .native-library {
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   scrollbar-width: none;
   flex: 1;
   animation: native-content-in 180ms var(--motion-fluent);
@@ -1635,6 +1640,7 @@
 .choice-popover {
   z-index: 1200;
   padding: 6px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;

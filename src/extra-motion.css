@@ -1237,9 +1237,13 @@
     animation: kxl-modal-natural-close var(--motion-dialog-exit, 210ms) cubic-bezier(0.32, 0, 0.67, 0) both;
   }
 
-  /* Modal loader cards & version picker items: post-open component hop cascade. */
+  /* Modal loader cards, dropdown triggers & version picker items: post-open component hop cascade. */
   .app .overlay > .modal .loader-grid > button {
     animation: kxl-comp-hop 440ms var(--motion-spring) backwards;
+  }
+  .app .overlay > .modal .choice-trigger,
+  .app .overlay > .modal .instance-select-trigger {
+    animation: kxl-comp-hop 420ms var(--motion-spring) 95ms backwards;
   }
   .app .overlay > .modal .version-options > button {
     animation: kxl-comp-hop 400ms var(--motion-spring) backwards;
@@ -1277,11 +1281,57 @@
     animation: kxl-depth-reveal 300ms var(--motion-emphasized) backwards;
   }
 
-  /* Popovers & selection bar: crisp clip-path unfold from anchor edge. */
-  .app .home-popover,
+  /* Dropdown menus & popovers: 3D perspective hinge swing-open + center-expanding ribbon + option hop cascade. */
+  .app .choice-popover,
   .app .instance-select-menu {
-    animation: kxl-clip-unfold 250ms var(--motion-emphasized) both;
+    transform-origin: 50% 0%;
+    animation: kxl-dropdown-swing-down 360ms var(--motion-emphasized) both;
   }
+  .app .choice-popover[data-dir="up"],
+  .app .instance-select.drop-up .instance-select-menu,
+  .app .home-popover {
+    transform-origin: 50% 100%;
+    animation: kxl-dropdown-swing-up 360ms var(--motion-emphasized) both;
+  }
+  .app .choice-popover::before,
+  .app .instance-select-menu::before,
+  .app .home-popover::before {
+    content: "";
+    position: sticky;
+    top: 0;
+    display: block;
+    height: 2px;
+    margin-bottom: -2px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--accent) 85%, white) 50%,
+      transparent 100%
+    );
+    pointer-events: none;
+    z-index: 4;
+    transform-origin: center;
+    animation: kxl-dropdown-load-ribbon 460ms var(--motion-emphasized) both;
+  }
+  .app .choice-popover .choice-option:nth-child(-n + 10),
+  .app .instance-select-menu button:nth-child(-n + 10),
+  .app .home-popover .home-menu-row:nth-child(-n + 10) {
+    animation: kxl-dropdown-item-hop 320ms var(--motion-spring) backwards;
+  }
+  .app .choice-popover .choice-option:nth-child(-n + 8) > span {
+    animation: none;
+  }
+  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(1) { animation-delay: 24ms; }
+  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(2) { animation-delay: 46ms; }
+  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(3) { animation-delay: 68ms; }
+  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(4) { animation-delay: 90ms; }
+  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(5) { animation-delay: 112ms; }
+  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(6) { animation-delay: 134ms; }
+  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(7) { animation-delay: 156ms; }
+  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(8) { animation-delay: 178ms; }
+  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(9) { animation-delay: 200ms; }
+  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(10) { animation-delay: 222ms; }
   .app .resource-selection-bar {
     animation: kxl-bar-unfold 280ms var(--motion-emphasized) both;
   }
@@ -1341,6 +1391,83 @@
   }
   78% {
     transform: translate3d(0, 1.5px, 0) scale(0.994);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-dropdown-swing-down {
+  0% {
+    transform: perspective(900px) rotateX(-14deg) translate3d(0, -10px, 0) scale(0.965);
+  }
+  58% {
+    transform: perspective(900px) rotateX(2.4deg) translate3d(0, 2px, 0) scale(1.006);
+  }
+  82% {
+    transform: perspective(900px) rotateX(-0.6deg) translate3d(0, -0.5px, 0) scale(0.999);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes kxl-dropdown-swing-up {
+  0% {
+    transform: perspective(900px) rotateX(14deg) translate3d(0, 10px, 0) scale(0.965);
+  }
+  58% {
+    transform: perspective(900px) rotateX(-2.4deg) translate3d(0, -2px, 0) scale(1.006);
+  }
+  82% {
+    transform: perspective(900px) rotateX(0.6deg) translate3d(0, 0.5px, 0) scale(0.999);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes kxl-dropdown-load-ribbon {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.08);
+  }
+  35% {
+    opacity: 0.95;
+    transform: scaleX(0.88);
+  }
+  70% {
+    opacity: 0.65;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+@keyframes kxl-dropdown-item-hop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+  56% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1);
+  }
+  80% {
+    transform: translate3d(0, 1px, 0) scale(0.996);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-details-glide-open {
+  0% {
+    opacity: 0;
+    transform: translate3d(-12px, -3px, 0) scale(0.985);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(2px, 0, 0) scale(1.004);
   }
   100% {
     opacity: 1;
@@ -1686,9 +1813,10 @@
     transform: translateY(-1px);
   }
 
-  /* Native <details> open content smooth reveal. */
+  /* Native <details> open content smooth elastic glide reveal. */
   .app details[open] > :not(summary) {
-    animation: kxl-depth-reveal 240ms var(--motion-emphasized) backwards;
+    transform-origin: 0% 50%;
+    animation: kxl-details-glide-open 340ms var(--motion-spring) backwards;
   }
   .app .search:focus-within > svg {
     transform: scale(1.12) rotate(-8deg);

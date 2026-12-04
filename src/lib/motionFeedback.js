@@ -83,12 +83,24 @@ const PURE_GRAPHIC_HOP_SELECTOR = [
   ".music-quick-play",
 ].join(",");
 
+const DROPDOWN_TRIGGER_SELECTOR = [
+  ".choice-trigger",
+  ".instance-select-trigger",
+  ".home-account-trigger",
+  ".home-launch-options",
+  ".resource-version-games summary",
+].join(",");
+
 const SELECTIVE_HOP_HOVER_SELECTOR = [
   ".nav > button",
   ".home-launch-button",
   ".assistant-orb",
   ".music-edge-dock",
   ".color-dots button",
+  ".choice-trigger",
+  ".instance-select-trigger",
+  ".home-account-trigger",
+  ".resource-version-games summary",
 ].join(",");
 
 const HOP_ICON_SELECTOR = [
@@ -300,11 +312,22 @@ function elasticRebound(el) {
   );
 }
 
-    // Selective hop ONLY on pure icons/graphic controls (never hop text).
+    // Selective hop on icons/graphic controls + tactile hop on dropdown triggers.
     const onClickHop = (event) => {
       if (reducedMotion()) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
+      const dropdownTrigger = target.closest(DROPDOWN_TRIGGER_SELECTOR);
+      if (
+        dropdownTrigger &&
+        !dropdownTrigger.disabled &&
+        app.contains(dropdownTrigger)
+      ) {
+        hopControl(dropdownTrigger, 4.5);
+        const arrow = dropdownTrigger.querySelector(":scope > svg:last-of-type");
+        if (arrow) hopIcon(arrow, 4, -8);
+        return;
+      }
       const reboundTarget = target.closest(REBOUND_SELECTOR);
       if (reboundTarget && !reboundTarget.disabled && app.contains(reboundTarget)) {
         elasticRebound(reboundTarget);
@@ -330,6 +353,11 @@ function elasticRebound(el) {
       if (!lastHoverHost || lastHoverHost.disabled) return;
       if (lastHoverHost.matches(".color-dots button")) {
         hopControl(lastHoverHost, 5);
+        return;
+      }
+      if (lastHoverHost.matches(DROPDOWN_TRIGGER_SELECTOR)) {
+        const arrow = lastHoverHost.querySelector(":scope > svg:last-of-type");
+        if (arrow) hopIcon(arrow, 3.5, -6);
         return;
       }
       const icon = lastHoverHost.querySelector(HOP_ICON_SELECTOR);

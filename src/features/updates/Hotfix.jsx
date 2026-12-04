@@ -24,9 +24,15 @@ export function HotfixStartup({ ready }) {
         })
         .catch(() => {});
     };
-    if (useStore.getState().settings.checkUpdatesOnStartup !== false) check();
+    let initialTimer = 0;
+    if (useStore.getState().settings.checkUpdatesOnStartup !== false) {
+      initialTimer = window.setTimeout(check, 2600);
+    }
     window.addEventListener("kynex-guide-finished", check);
-    return () => window.removeEventListener("kynex-guide-finished", check);
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.removeEventListener("kynex-guide-finished", check);
+    };
   }, [ready]);
   return null;
 }

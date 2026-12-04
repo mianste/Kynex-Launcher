@@ -404,24 +404,41 @@ export function App() {
     }
   }, []);
   useEffect(() => {
-    if (splash || !s.ready) return;
+    const loaders = [
+      () => import("../features/library/Library"),
+      () => import("../features/download/Download"),
+      () => import("../features/settings/Settings"),
+      () => import("../features/account/Accounts"),
+      () => import("../features/news/News"),
+      () => import("../features/skin/Skin"),
+      () => import("../features/help/Help"),
+    ];
+    let live = true;
+    let index = 0;
+    let timer = 0;
     let idleId;
-    const warm = () => {
-      void import("../features/library/Library");
-      void import("../features/download/Download");
-    };
-    const timer = window.setTimeout(() => {
-      if (window.requestIdleCallback) {
-        idleId = window.requestIdleCallback(warm, { timeout: 1500 });
-      } else {
-        warm();
+    const step = () => {
+      if (!live || index >= loaders.length) return;
+      void loaders[index++]().catch(() => {});
+      if (index < loaders.length) {
+        timer = window.setTimeout(scheduleNext, 120);
       }
-    }, 650);
+    };
+    const scheduleNext = () => {
+      if (!live) return;
+      if (window.requestIdleCallback) {
+        idleId = window.requestIdleCallback(step, { timeout: 400 });
+      } else {
+        step();
+      }
+    };
+    timer = window.setTimeout(scheduleNext, 350);
     return () => {
+      live = false;
       window.clearTimeout(timer);
       if (idleId !== undefined) window.cancelIdleCallback(idleId);
     };
-  }, [splash, s.ready]);
+  }, []);
   useEffect(() => {
     if (!desktop) return;
     let live = true;

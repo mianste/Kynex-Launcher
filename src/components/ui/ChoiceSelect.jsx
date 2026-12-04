@@ -116,7 +116,18 @@ export function ChoiceSelect({
         parseFloat(getComputedStyle(root).getPropertyValue("--ui-alpha")) >= 100
       )
         return;
-      const bounds = menu.current.getBoundingClientRect();
+      const width = menu.current.offsetWidth || position.width;
+      const height = menu.current.offsetHeight;
+      const left = position.left;
+      const top = position.down
+        ? position.top
+        : innerHeight - position.bottom - height;
+      const bounds = {
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+      };
       for (const node of root?.querySelectorAll(
         ":scope > .page-content,:scope > .nav,:scope > .taskbar,:scope > .assistant-panel,:scope > .music-shell,:scope > .overlay,:scope > .onboarding-tour",
       ) ?? []) {
@@ -299,6 +310,7 @@ export function ChoiceSelect({
         createPortal(
           <div
             className="choice-popover"
+            data-dir={position.down ? "down" : "up"}
             ref={menu}
             style={{
               position: "fixed",
