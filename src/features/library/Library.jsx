@@ -117,7 +117,7 @@ export function Library() {
     s.instances.map(({ id, name, version }) => ({ id, name, version })),
   );
   useEffect(() => {
-    if (!desktop) return;
+    if (!desktop || type !== "存档") return;
     let active = true;
     Promise.all(
       JSON.parse(worldSources).map(async (i) =>
@@ -146,7 +146,7 @@ export function Library() {
     return () => {
       active = false;
     };
-  }, [worldSources, s.directoryId]);
+  }, [worldSources, s.directoryId, type]);
   const shown = s.instances.filter(
     (i) =>
       i.name.toLowerCase().includes(q.toLowerCase()) &&

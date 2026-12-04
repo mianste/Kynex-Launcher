@@ -182,17 +182,27 @@ let nameRows = [];
 const names = new Map();
 let namesPromise;
 export function loadModNames() {
-  return (namesPromise ??= import("./modNameIndex.json").then((module) => {
+  return (namesPromise ??= import("./modNameIndex.json").then(async (module) => {
     nameRows = module.default;
     const titles = new Map();
-    for (const [cf, mr, zh, en, ids] of nameRows) {
+    const shouldYield =
+      typeof window !== "undefined" && typeof requestAnimationFrame !== "undefined";
+    const chunkSize = 2500;
+    for (let i = 0; i < nameRows.length; i += 1) {
+      const [cf, mr, zh, en, ids] = nameRows[i];
       if (cf) names.set(`curseforge:${normalize(cf)}`, zh);
       if (mr) names.set(`modrinth:${normalize(mr)}`, zh);
-      for (const id of ids.split(";").filter(Boolean))
-        names.set(`mod:${normalize(id)}`, zh);
+      if (ids) {
+        for (const id of ids.split(";")) {
+          if (id) names.set(`mod:${normalize(id)}`, zh);
+        }
+      }
       if (en) {
         const key = normalize(en);
         titles.set(key, titles.has(key) && titles.get(key) !== zh ? null : zh);
+      }
+      if (shouldYield && i > 0 && i % chunkSize === 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
       }
     }
     for (const [key, zh] of titles) if (zh) names.set(`title:${key}`, zh);

@@ -80,7 +80,10 @@ function InstanceSelect({ instances, value, onChange }) {
 export function Download() {
   const s = useStore();
   const [, NamesReady] = useState(0);
+  const [kind, K] = useState("游戏本体");
+  const [versionLimit, setVersionLimit] = useState(32);
   useEffect(() => {
+    if (!projectKinds[kind]) return;
     let live = true;
     let idleId;
     const run = () => {
@@ -96,14 +99,23 @@ export function Download() {
       } else {
         run();
       }
-    }, 260);
+    }, 180);
     return () => {
       live = false;
       window.clearTimeout(timer);
       if (idleId !== undefined) window.cancelIdleCallback(idleId);
     };
-  }, []);
-  const [kind, K] = useState("游戏本体");
+  }, [kind]);
+  useEffect(() => {
+    if (kind !== "游戏本体") return;
+    setVersionLimit(32);
+    const t1 = window.setTimeout(() => setVersionLimit(80), 220);
+    const t2 = window.setTimeout(() => setVersionLimit(150), 480);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [kind]);
   useGuideSection("discover", (section) => {
     if (categories.includes(section)) selectKind(section);
   });
@@ -640,7 +652,7 @@ export function Download() {
                 </Badge>
               </div>
               <div className="timeline">
-                {visible.slice(0, 150).map((v) => (
+                {visible.slice(0, versionLimit).map((v) => (
                   <div className="version-row" key={v.id}>
                     <span
                       className={`timeline-dot ${v.type === "release" ? "ok" : ""}`}

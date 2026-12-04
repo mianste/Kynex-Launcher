@@ -282,6 +282,17 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
           )
         )
           continue;
+        const elRect = node.getBoundingClientRect();
+        if (
+          elRect.width <= 0 ||
+          elRect.height <= 0 ||
+          elRect.right <= Math.max(0, box.left) ||
+          elRect.left >= Math.min(viewportWidth, box.right) ||
+          elRect.bottom <= Math.max(0, box.top) ||
+          elRect.top >= Math.min(viewportHeight, box.bottom)
+        ) {
+          continue;
+        }
         let textNodes;
         if (!field) {
           if (node instanceof HTMLButtonElement) {
@@ -456,12 +467,16 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
     image?.addEventListener("load", onImageReady);
     image?.addEventListener("error", onImageReady);
     let queued = false;
-    const scheduleSync = () => {
+    let queuedImmediate = false;
+    const scheduleSync = (immediate = false) => {
+      if (immediate === true) queuedImmediate = true;
       if (queued) return;
       queued = true;
       queueMicrotask(() => {
+        const immediateRun = queuedImmediate;
+        queuedImmediate = false;
         queued = false;
-        update();
+        update(immediateRun);
       });
     };
     let frameRequest = 0;
@@ -486,7 +501,7 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
     };
     const observer = new MutationObserver((records) => {
       const kind = classifyMutation(records);
-      if (kind === "immediate") update(true);
+      if (kind === "immediate") scheduleSync(true);
       else if (kind === "coalesced") scheduleCoalesced();
     });
     observer.observe(app, {

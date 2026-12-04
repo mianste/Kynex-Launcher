@@ -404,6 +404,25 @@ export function App() {
     }
   }, []);
   useEffect(() => {
+    if (splash || !s.ready) return;
+    let idleId;
+    const warm = () => {
+      void import("../features/library/Library");
+      void import("../features/download/Download");
+    };
+    const timer = window.setTimeout(() => {
+      if (window.requestIdleCallback) {
+        idleId = window.requestIdleCallback(warm, { timeout: 1500 });
+      } else {
+        warm();
+      }
+    }, 650);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleId !== undefined) window.cancelIdleCallback(idleId);
+    };
+  }, [splash, s.ready]);
+  useEffect(() => {
     if (!desktop) return;
     let live = true;
     let stop;

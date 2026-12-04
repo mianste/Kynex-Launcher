@@ -1304,35 +1304,29 @@
 @keyframes kxl-soft-fade-in {
   from {
     opacity: 0;
-    filter: blur(2px);
   }
   to {
     opacity: 1;
-    filter: blur(0px);
   }
 }
 
 @keyframes kxl-modal-natural-open {
   0% {
     opacity: 0;
-    filter: blur(5px);
     transform: translate3d(0, 22px, 0) scale(0.93);
   }
   100% {
     opacity: 1;
-    filter: blur(0px);
     transform: none;
   }
 }
 @keyframes kxl-modal-natural-close {
   0% {
     opacity: 1;
-    filter: blur(0px);
     transform: none;
   }
   100% {
     opacity: 0;
-    filter: blur(4px);
     transform: translate3d(0, 14px, 0) scale(0.94);
   }
 }
@@ -1356,24 +1350,20 @@
 @keyframes kxl-iris-unfold {
   0% {
     opacity: 0;
-    filter: blur(6px);
     transform: translate3d(0, 18px, 0) scale(0.94, 0.9);
   }
   100% {
     opacity: 1;
-    filter: blur(0px);
     transform: none;
   }
 }
 @keyframes kxl-iris-fold {
   0% {
     opacity: 1;
-    filter: blur(0px);
     transform: none;
   }
   100% {
     opacity: 0;
-    filter: blur(4px);
     transform: translate3d(0, 12px, 0) scale(0.95, 0.92);
   }
 }
@@ -1390,24 +1380,20 @@
 @keyframes kxl-curtain-glide {
   0% {
     opacity: 0;
-    filter: blur(2px);
     transform: translate3d(-14px, 0, 0);
   }
   100% {
     opacity: 1;
-    filter: blur(0px);
     transform: none;
   }
 }
 @keyframes kxl-depth-reveal {
   0% {
     opacity: 0;
-    filter: blur(4px);
     transform: translate3d(0, 8px, 0) scale(0.978);
   }
   100% {
     opacity: 1;
-    filter: blur(0px);
     transform: none;
   }
 }
@@ -1797,27 +1783,29 @@
   }
 }
 
+/* Skip layout/paint for off-screen download timeline rows. */
+.app .timeline .version-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
+}
+
 @keyframes kxl-page-depth-in {
   0% {
     opacity: 0;
-    filter: blur(4px);
     transform: translate3d(var(--page-shift, 16px), 6px, 0) scale(0.985);
   }
   100% {
     opacity: 1;
-    filter: blur(0px);
     transform: none;
   }
 }
 @keyframes kxl-page-depth-out {
   0% {
     opacity: 1;
-    filter: blur(0px);
     transform: none;
   }
   100% {
     opacity: 0;
-    filter: blur(3px);
     transform: translate3d(calc(var(--page-shift, 16px) * -0.45), 0, 0) scale(0.99);
   }
 }

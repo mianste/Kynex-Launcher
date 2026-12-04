@@ -1,3 +1,9 @@
+# v2.3.6
+
+- 更新了新功能，修复了bug。凌晨两点半调完切页流畅度，准备喝口水睡觉
+
+[下载 v2.3.6](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.3.6)
+
 # v2.3.5
 
 - 更新了新功能，修复了bug。凌晨两点还在写动效，精神状态异常亢奋

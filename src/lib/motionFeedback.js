@@ -434,16 +434,14 @@ function elasticRebound(el) {
                 [
                   {
                     transform: "translate3d(-10px, 10px, 0) scale(0.985)",
-                    filter: "blur(3px)",
                     opacity: 0.4,
                   },
                   {
                     transform: "none",
-                    filter: "blur(0px)",
                     opacity: 1,
                   },
                 ],
-                { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+                { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
               );
             }
           }
@@ -466,7 +464,7 @@ function elasticRebound(el) {
       };
       const scheduleScan = () => {
         if (observeTimer) return;
-        observeTimer = window.setTimeout(scanReveal, 160);
+        observeTimer = window.setTimeout(scanReveal, 220);
       };
       scanReveal();
       const mo = new MutationObserver(scheduleScan);
