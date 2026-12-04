@@ -49,6 +49,12 @@ final class DesktopInstallTask implements MinecraftInstaller.Progress {
         publishEvent.accept(event(stage, done, total));
     }
 
+    @Override public void update(String stage, int done, int total, String detail) {
+        var event = event(stage, done, total);
+        event.addProperty("detail", detail);
+        publishEvent.accept(event);
+    }
+
     void finish(String displayName, String error) {
         boolean launch = action.equals("launch");
         boolean download = action.equals("download_resource_file");
@@ -85,6 +91,7 @@ final class DesktopInstallTask implements MinecraftInstaller.Progress {
         event.addProperty("stage", stage);
         event.addProperty("done", done);
         event.addProperty("total", total);
+        event.addProperty("detail", "");
         if (request.has("directoryId")) event.add("directoryId", request.get("directoryId"));
         event.add("payload", request);
         return event;

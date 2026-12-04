@@ -23,6 +23,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import java.util.function.LongConsumer;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLHandshakeException;
 
@@ -48,10 +49,14 @@ final class GameDownloads {
     private static final InheritableThreadLocal<TransferBudget> BUDGET = new InheritableThreadLocal<>();
     private final Connection connection;
     private final ManifestProbe probe;
+    private final FileConnection windowsFiles;
     private volatile long mirrorUnavailableUntil;
 
     @FunctionalInterface
     interface Connection { InputStream open(URI address) throws IOException; }
+
+    @FunctionalInterface
+    interface FileConnection { InputStream open(URI address, long limit, BooleanSupplier stopped) throws IOException; }
 
     @FunctionalInterface
     private interface ManifestProbe { byte[] read(URI address) throws IOException; }
@@ -97,13 +102,19 @@ final class GameDownloads {
         }
     }
 
-    GameDownloads() { this(GameDownloads::open, GameDownloads::probeManifest); }
+    GameDownloads() { this(GameDownloads::open, GameDownloads::probeManifest,
+        System.getProperty("os.name", "").startsWith("Windows") ? WindowsHttps::open : null); }
 
-    GameDownloads(Connection connection) { this(connection, address -> readManifest(connection, address)); }
+    GameDownloads(Connection connection) { this(connection, address -> readManifest(connection, address), null); }
 
-    private GameDownloads(Connection connection, ManifestProbe probe) {
+    GameDownloads(Connection connection, FileConnection windowsFiles) {
+        this(connection, address -> readManifest(connection, address), windowsFiles);
+    }
+
+    private GameDownloads(Connection connection, ManifestProbe probe, FileConnection windowsFiles) {
         this.connection = connection;
         this.probe = probe;
+        this.windowsFiles = windowsFiles;
     }
 
     JsonArray benchmark() throws InterruptedException {
@@ -206,6 +217,11 @@ final class GameDownloads {
 
     void file(String url, boolean mirror, Path destination, String hash, long limit,
               BooleanSupplier stopped) throws IOException {
+        file(url, mirror, destination, hash, limit, stopped, received -> {});
+    }
+
+    void file(String url, boolean mirror, Path destination, String hash, long limit,
+              BooleanSupplier stopped, LongConsumer received) throws IOException {
         check(stopped);
         if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)
             && !Files.isRegularFile(destination, LinkOption.NOFOLLOW_LINKS)) {
@@ -217,10 +233,13 @@ final class GameDownloads {
         }
         IOException failure = null;
         for (URI address : sources(url, mirror)) {
+            boolean nativeFile = windowsFiles != null
+                && Set.of("cdn.modrinth.com", "media.forgecdn.net", "edge.forgecdn.net", "mediafilez.forgecdn.net").contains(address.getHost());
             for (int attempt = 0; attempt < 2; attempt++) {
                 check(stopped);
                 try {
-                    transfer(address, destination, hash, limit, stopped);
+                    Connection channel = nativeFile && attempt == 0 ? uri -> windowsFiles.open(uri, limit, stopped) : connection;
+                    transfer(address, destination, hash, limit, stopped, channel, received);
                     return;
                 } catch (IOException error) {
                     failure = error;
@@ -232,13 +251,15 @@ final class GameDownloads {
         throw new IOException("无法下载 " + destination.getFileName() + "：" + failure.getMessage(), failure);
     }
 
-    private void transfer(URI address, Path destination, String hash, long limit, BooleanSupplier stopped) throws IOException {
+    private void transfer(URI address, Path destination, String hash, long limit, BooleanSupplier stopped,
+                          Connection channel, LongConsumer received) throws IOException {
         Path staged = Files.createTempFile(destination.getParent(), ".kxl-download-", ".part");
         var budget = BUDGET.get();
         try {
             MessageDigest digest = hash.isEmpty() ? null : digest(hash);
             long length = 0;
-            try (var input = connection.open(address); var output = Files.newOutputStream(staged)) {
+            received.accept(0);
+            try (var input = channel.open(address); var output = Files.newOutputStream(staged)) {
                 byte[] buffer = new byte[64 * 1024];
                 for (int count; (count = input.read(buffer)) >= 0;) {
                     check(stopped);
@@ -247,6 +268,7 @@ final class GameDownloads {
                     if (budget != null) budget.claim(count);
                     if (digest != null) digest.update(buffer, 0, count);
                     output.write(buffer, 0, count);
+                    received.accept(length);
                 }
             }
             if (digest == null ? length == 0 : !hex(digest.digest()).equalsIgnoreCase(hash)) {

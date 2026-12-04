@@ -175,6 +175,10 @@ Windows 凭据只保存必要的登录字段，使用系统凭据库的字节存
 
 ## 资源目录加载
 
+- [PCL 读取版本并批量补齐前置项目资料的流程](https://github.com/Meloong-Git/PCL/blob/main/Plain%20Craft%20Launcher%202/Modules/Resource/ResourceVersion.vb#L217-L275)，署名龙腾猫跃及 PCL 贡献者。KXL 独立将平台声明随版本列表返回，在有限时间内补齐项目名称，并另外核对目标实例中的文件。显示按单个版本区分。
+
+- 参考 [PCL 资源版本对平台依赖字段的解析](https://github.com/Meloong-Git/PCL/blob/main/Plain%20Craft%20Launcher%202/Modules/Resource/ResourceVersion.vb) 和 [进入前置时定位版本的交互](https://github.com/Meloong-Git/PCL/issues/8673)，署名龙腾猫跃及 PCL 贡献者。KXL 用自己的 Java 和 React 实现版本列表先显示、复用所选版本元数据、按版本核对直接前置，以及跳转后定位指定版本。
+
 - PCL 保存已经获取的搜索结果和来源偏移量，已有足够结果时直接取对应页。HMCL 在列表首次打开时发起搜索，用请求编号丢弃过时的响应，并按 URL 缓存和合并图标请求。 [PCL 资源搜索](https://github.com/Meloong-Git/PCL/blob/main/Plain%20Craft%20Launcher%202/Modules/Resource/ResourceSearcher.vb) · [HMCL 资源列表](https://github.com/HMCL-dev/HMCL/blob/main/HMCL/src/main/java/org/jackhuang/hmcl/ui/instances/DownloadListPage.java) · [HMCL 图片加载](https://github.com/HMCL-dev/HMCL/blob/main/HMCL/src/main/java/org/jackhuang/hmcl/util/RemoteImageLoader.java)
 - KXL 独立实现按筛选和页码缓存列表，图标与列表一起显示。慢来源后续返回时缓存该来源结果，当前列表保持稳定。
 

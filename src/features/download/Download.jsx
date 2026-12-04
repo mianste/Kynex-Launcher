@@ -29,7 +29,7 @@ import { prefetchGalleryImage } from "./ResourceGallery";
 import { catalogCache } from "./catalogCache";
 import { resourcePages } from "./resourcePages";
 import { CatalogLoading } from "./CatalogLoading";
-import { versionCatalog, versionQuery } from "./versionCatalog";
+import { preferredVersion, requirementsCatalog, requirementsQuery, versionCatalog, versionQuery } from "./versionCatalog";
 import { SchematicCatalog } from "./SchematicCatalog";
 import { CopyrightNotice } from "./CopyrightNotice";
 import "./downloadCatalog.css";
@@ -208,8 +208,13 @@ export function Download() {
     projectPrefetch.current = setTimeout(() => {
       if (serial !== request.current) return;
       prefetchGalleryImage(project.gallery?.[0]);
-      void versionCatalog.get(query).catch(() => {});
-    }, 150);
+      void versionCatalog.get(query).then(({ versions }) => {
+        if (serial !== request.current || !query.id || ["modpacks", "worlds"].includes(query.kind)) return;
+        const selected = versions.find((version) => version.id === preferredVersion(versions));
+        if (selected && selected.compatible !== false && !selected.webOnly)
+          return requirementsCatalog.get(requirementsQuery(query, selected.id));
+      }).catch(() => {});
+    }, 80);
   }
   function refresh(force = false) {
     if (!desktop) return;
@@ -350,13 +355,36 @@ export function Download() {
         source: projectSource,
         curseforgeKey: s.settings.curseforgeKey,
         world,
+        manualDependencies: true,
       });
     } catch (e) {
-      if (category === "数据包") throw e;
-      // 地图安装失败由对应的下载任务显示，资源列表只报告查询错误。
-      if (category === "地图") return;
-      E(String(e).replace(/^Error: /, ""));
+      if (category !== "地图") throw e;
     }
+  }
+  function openDependency(dependency, snapshot) {
+    const selection = versionProject;
+    const category = Object.keys(projectKinds).find((name) => projectKinds[name].install === dependency.kind);
+    if (!category) return false;
+    for (let previous = selection; previous; previous = previous.parent) {
+      if (String(previous.project.project_id) === String(dependency.project_id)) return false;
+    }
+    const targetInstance = s.instances.find((instance) => instance.id === selection.targetId);
+    VP({
+      project: {
+        project_id: dependency.project_id,
+        title: dependency.name,
+        slug: "",
+        source: dependency.source || selection.project.source,
+      },
+      category,
+      targetId: selection.targetId,
+      game: targetInstance?.version ?? selection.game,
+      loader: category === "模组" ? targetInstance?.loader ?? selection.loader : "",
+      exactVersion: dependency.versionId,
+      world: selection.world,
+      parent: { ...selection, snapshot },
+    });
+    return true;
   }
   return (
     <>
@@ -365,15 +393,24 @@ export function Download() {
       )}
       {versionProject && (
         <ResourceVersionPicker
-          key={versionProject.targetId}
+          key={JSON.stringify([versionProject.targetId, versionProject.project.source, versionProject.project.project_id, versionProject.exactVersion, versionProject.world])}
           project={versionProject.project}
           id={versionProject.targetId}
           kind={projectKinds[versionProject.category].install}
           label={versionProject.category}
           gameFilter={versionProject.game}
           loaderFilter={versionProject.loader}
+          exactVersion={versionProject.exactVersion}
+          snapshot={versionProject.snapshot}
+          world={versionProject.world}
+          parentName={versionProject.parent && localizeProject(versionProject.parent.project).name}
+          openDependency={openDependency}
+          chooseWorld={(snapshot) => {
+            DP({ ...versionProject, snapshot, chooseOnly: true });
+            VP(null);
+          }}
           targetControls={
-            versionProject.category === "数据包" && (
+            versionProject.category === "数据包" && !versionProject.parent && !versionProject.world && (
               <div className="spread resource-version-target">
                 <span>目标实例</span>
                 <InstanceSelect
@@ -389,6 +426,7 @@ export function Download() {
                           ...selection,
                           targetId: id,
                           game: instance.version,
+                          snapshot: undefined,
                         },
                     );
                   }}
@@ -396,18 +434,27 @@ export function Download() {
               </div>
             )
           }
-          close={() => VP(null)}
+          close={() => VP(versionProject.parent ?? null)}
           openSchematic={(slug) => {
             SchematicJump((jump) => ({ slug, revision: (jump?.revision ?? 0) + 1 }));
             setViews((all) => ({ ...all, 投影: { ...all.投影, q: "" } }));
             VP(null);
             selectKind("投影");
           }}
-          install={(version) => {
+          install={async (version) => {
             const selection = versionProject;
-            VP(null);
-            if (selection.category === "数据包") DP({ ...selection, version });
-            else void installProject(selection, version);
+            if (selection.category === "数据包" && !selection.world) {
+              DP({ ...selection, version });
+              VP(null);
+              return;
+            }
+            if (!selection.parent && !selection.world) {
+              VP(null);
+              void installProject(selection, version).catch((error) => E(String(error).replace(/^Error: /, "")));
+              return;
+            }
+            await installProject(selection, version, selection.world);
+            VP(selection.parent ?? null);
           }}
         />
       )}
@@ -419,9 +466,18 @@ export function Download() {
             s.instances.find((item) => item.id === dataProject.targetId)
               ?.name ?? ""
           }
-          close={() => DP(null)}
+          confirmLabel={dataProject.chooseOnly ? "使用所选存档" : undefined}
+          close={() => {
+            if (dataProject.chooseOnly) VP(dataProject);
+            else if (dataProject.parent) VP(dataProject.parent);
+            DP(null);
+          }}
           install={async (world) => {
-            await installProject(dataProject, dataProject.version, world);
+            if (dataProject.chooseOnly) VP({ ...dataProject, world });
+            else {
+              await installProject(dataProject, dataProject.version, world);
+              VP(dataProject.parent ?? null);
+            }
             DP(null);
           }}
         />
@@ -568,7 +624,9 @@ export function Download() {
               instanceId={target?.id ?? ""}
             />
           )}
-          {kind === "投影" ? null : kind === "游戏本体" ? (
+          {kind === "投影" ? null : (
+            <div key={kind} className="kxl-tab-stage">
+              {kind === "游戏本体" ? (
             <>
               <div className="spread section-tools">
                 <span className="muted">
@@ -878,6 +936,8 @@ export function Download() {
                   </div>
                 )}
             </>
+              )}
+            </div>
           )}
         </div>
       </div>

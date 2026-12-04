@@ -21,7 +21,7 @@ final class ResourceFileDownload {
     private final ResourceCatalog catalog;
     private final ResourceVersions versions;
 
-    private record FileInfo(String url, String name, String hash) {}
+    private record FileInfo(String url, String name, String hash, long size) {}
 
     ResourceFileDownload(GameDownloads downloads, CatalogNetwork network, ResourceCatalog catalog, ResourceVersions versions) {
         this.downloads = downloads;
@@ -82,7 +82,8 @@ final class ResourceFileDownload {
         if (file.hash().isEmpty() && kind.equals("worlds") && "pixelmap".equals(text(request, "source", "")))
             PublicMapArchive.fetch(file.url(), target, progress);
         else downloads.file(file.url(), false, target, file.hash(), kind.equals("worlds") ? 2L * 1024 * 1024 * 1024
-            : GameDownloads.FILE_LIMIT, progress::stopped);
+            : GameDownloads.FILE_LIMIT, progress::stopped,
+            new ResourceTransferProgress(progress, file.name(), file.size(), 0, 1));
         if (kind.equals("worlds")) verifyArchive(target, file.name());
         return file.name();
     }
@@ -95,7 +96,7 @@ final class ResourceFileDownload {
         if (file == null) throw new IOException("此发行版没有对应类型的可下载文件");
         String hash = text(object(file.get("hashes")), "sha1", "");
         if (hash.isEmpty()) throw new IOException("Modrinth 未提供文件校验值");
-        return new FileInfo(required(file, "url"), required(file, "filename"), hash);
+        return new FileInfo(required(file, "url"), required(file, "filename"), hash, ResourceCatalog.number(file, "size", 0));
     }
 
     private FileInfo curseforge(JsonObject request, String release) throws IOException, InterruptedException {
@@ -112,7 +113,8 @@ final class ResourceFileDownload {
         if (url == null) throw new IOException("CurseForge 暂未提供此文件的下载链接");
         for (var item : array(file.get("hashes"))) {
             var row = object(item);
-            if (ResourceCatalog.number(row, "algo", 0) == 1) return new FileInfo(url, required(file, "fileName"), required(row, "value"));
+            if (ResourceCatalog.number(row, "algo", 0) == 1) return new FileInfo(url, required(file, "fileName"), required(row, "value"),
+                ResourceCatalog.number(file, "fileLength", 0));
         }
         throw new IOException("CurseForge 未提供文件校验值");
     }
@@ -133,7 +135,7 @@ final class ResourceFileDownload {
         if (!project.equals(release) || filename == null || !"oss.pixelmap.cc".equals(uri.getHost()) && is(detail.get("download_integrated"), true)) {
             throw new IOException("作者提供的地图文件需要从原下载页保存");
         }
-        return new FileInfo(actual, filename, "");
+        return new FileInfo(actual, filename, "", 0);
     }
 
     private static void verifyArchive(Path file, String name) throws IOException {

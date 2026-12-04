@@ -173,14 +173,1684 @@
     scale: 1.15;
   }
   .app
-    :is(.modal-close, .music-panel-actions > button, .assistant-close)
+    :is(.modal-close, .modal > header > button, .music-panel-actions > button, .assistant-close)
     > svg {
-    transition: rotate 180ms var(--motion-emphasized);
+    transition: rotate 200ms var(--motion-spring), scale 180ms var(--motion-spring);
   }
   .app
-    :is(.modal-close, .music-panel-actions > button, .assistant-close):hover
+    :is(.modal-close, .modal > header > button, .music-panel-actions > button, .assistant-close):hover
     > svg.lucide-x {
     rotate: 90deg;
+    scale: 1.08;
+  }
+}
+
+/* Rich layered choreography: modals, loader cards, tab stages, lists & controls. */
+.app
+  :is(
+    .loader-grid > button,
+    .instance-card,
+    .project-card,
+    .news-card,
+    .news-feature,
+    .account-card,
+    .wardrobe-card,
+    .progress-bar
+  ) {
+  position: relative;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Overlay backdrop & dialog sheet bloom/dismiss. */
+  .app > .overlay {
+    animation: kxl-overlay-bloom 240ms var(--motion-ease) both;
+  }
+  .app > .overlay.is-exiting {
+    animation: kxl-overlay-dismiss var(--motion-dialog-exit, 210ms) cubic-bezier(0.32, 0, 0.67, 0) both;
+  }
+  .app .overlay > .modal {
+    animation: kxl-modal-bloom 360ms var(--motion-spring) both;
+    transform-origin: 50% 46%;
+  }
+  .app .overlay.is-exiting > .modal,
+  .app .is-exiting .overlay > .modal {
+    animation: kxl-modal-dismiss var(--motion-dialog-exit, 210ms) cubic-bezier(0.32, 0, 0.67, 0) both;
+  }
+
+  /* Staggered choreography inside every modal dialog: text stays calm, components hop in after sheet opens. */
+  .app .overlay > .modal > header h2 {
+    animation: kxl-soft-fade-in 260ms var(--motion-emphasized) 50ms backwards;
+  }
+  .app .overlay > .modal > header > button {
+    animation: kxl-comp-hop 400ms var(--motion-spring) 120ms backwards;
+  }
+  .app .overlay > .modal > .modal-body > :is(p, h3, small, ul, .release-notice) {
+    animation: kxl-soft-fade-in 260ms var(--motion-emphasized) 80ms backwards;
+  }
+  .app .overlay > .modal > .modal-body > .loader-grid {
+    animation: none;
+  }
+  .app .overlay > .modal .field > span {
+    animation: kxl-soft-fade-in 240ms var(--motion-emphasized) 160ms backwards;
+  }
+  .app .overlay > .modal :is(.input, .search, .choice-trigger, .install-addon, .release-emblem) {
+    animation: kxl-comp-hop 420ms var(--motion-spring) 210ms backwards;
+  }
+  .app .overlay > .modal > footer > .btn {
+    animation: kxl-comp-hop 420ms var(--motion-spring) backwards;
+  }
+  .app .overlay > .modal > footer > .btn:nth-child(1) { animation-delay: 240ms; }
+  .app .overlay > .modal > footer > .btn:nth-child(2) { animation-delay: 290ms; }
+  .app .overlay > .modal > footer > .btn:nth-child(3) { animation-delay: 340ms; }
+  .app .overlay > .modal > footer > .btn:nth-child(n + 4) { animation-delay: 385ms; }
+
+  /* Install modal loader cards: post-open hop cascade, selection bounce & checkmark draw. */
+  .app .loader-grid > button {
+    animation: kxl-comp-hop 440ms var(--motion-spring) backwards;
+    transition:
+      transform 220ms var(--motion-spring),
+      border-color 180ms var(--motion-standard),
+      background-color 180ms var(--motion-standard),
+      box-shadow 220ms var(--motion-standard);
+  }
+  .app .loader-grid > button:nth-child(1) { animation-delay: 120ms; }
+  .app .loader-grid > button:nth-child(2) { animation-delay: 165ms; }
+  .app .loader-grid > button:nth-child(3) { animation-delay: 210ms; }
+  .app .loader-grid > button:nth-child(4) { animation-delay: 255ms; }
+  .app .loader-grid > button:nth-child(5) { animation-delay: 300ms; }
+  .app .loader-grid > button:nth-child(6) { animation-delay: 345ms; }
+  .app .loader-grid > button .loader-icon {
+    animation: kxl-icon-hop 460ms var(--motion-spring) 220ms backwards;
+  }
+  .app .loader-grid > button .loader-icon,
+  .app .loader-grid > button .loader-letter {
+    transition:
+      transform 240ms var(--motion-spring),
+      filter 200ms var(--motion-standard);
+  }
+  .app .loader-grid > button.on {
+    box-shadow:
+      0 8px 22px color-mix(in srgb, var(--accent) 18%, transparent),
+      inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  .app .loader-grid > button.on > svg {
+    animation: kxl-check-flourish 320ms var(--motion-spring) both;
+  }
+  .app .loader-grid > button.on .loader-icon {
+    animation: kxl-extra-select 280ms var(--motion-spring);
+  }
+  .app .loader-grid > button::after {
+    content: "";
+    position: absolute;
+    inset: -35% -60%;
+    background: linear-gradient(
+      115deg,
+      transparent 38%,
+      color-mix(in srgb, var(--accent) 22%, rgb(255 255 255 / 18%)) 50%,
+      transparent 62%
+    );
+    transform: translateX(-70%) rotate(-8deg);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .app .loader-grid > button.on::after {
+    animation: kxl-extra-shine 560ms var(--motion-emphasized);
+  }
+
+  /* Dynamic fields & version picker items inside modals. */
+  .app .modal .field,
+  .app .modal .install-addon,
+  .app .modal .notice,
+  .app .modal .loader-query-retry {
+    animation: kxl-field-reveal 260ms var(--motion-emphasized) backwards;
+  }
+  .app .version-options > button {
+    animation: kxl-row-cascade 260ms var(--motion-emphasized) backwards;
+    transition:
+      transform 200ms var(--motion-spring),
+      background-color 160ms var(--motion-standard),
+      border-color 160ms var(--motion-standard),
+      box-shadow 180ms var(--motion-standard);
+  }
+  .app .version-options > button:nth-child(2) { animation-delay: 28ms; }
+  .app .version-options > button:nth-child(3) { animation-delay: 56ms; }
+  .app .version-options > button:nth-child(4) { animation-delay: 84ms; }
+  .app .version-options > button:nth-child(5) { animation-delay: 112ms; }
+  .app .version-options > button:nth-child(n + 6) { animation-delay: 140ms; }
+  .app .version-options > button.on > svg:last-child {
+    animation: kxl-check-flourish 300ms var(--motion-spring) both;
+  }
+
+  /* Tab & category switching choreography across Version Settings, Download & Settings. */
+  .app .kxl-tab-stage {
+    animation: kxl-tab-stage-in 290ms var(--motion-emphasized) backwards;
+  }
+  .app .kxl-tab-stage > .card,
+  .app .kxl-tab-stage .section-tools,
+  .app .kxl-tab-stage .resource-management-actions,
+  .app .kxl-tab-stage .mod-update-manager,
+  .app .kxl-tab-stage > .resource-list,
+  .app .kxl-tab-stage .empty,
+  .app .kxl-tab-stage .notice {
+    animation: kxl-modal-block-in 280ms var(--motion-emphasized) backwards;
+  }
+  .app .kxl-tab-stage .resource-management-actions { animation-delay: 35ms; }
+  .app .kxl-tab-stage .mod-update-manager,
+  .app .kxl-tab-stage > .resource-list { animation-delay: 65ms; }
+  .app .two-col.kxl-tab-stage > .card:nth-child(2) { animation-delay: 55ms; }
+
+  .app .settings-content > .card {
+    animation: kxl-tab-stage-in 280ms var(--motion-emphasized) backwards;
+  }
+  .app .settings-content .setting-row {
+    animation: kxl-row-cascade 260ms var(--motion-emphasized) backwards;
+  }
+  .app .settings-content .setting-row:nth-child(2) { animation-delay: 24ms; }
+  .app .settings-content .setting-row:nth-child(3) { animation-delay: 48ms; }
+  .app .settings-content .setting-row:nth-child(4) { animation-delay: 72ms; }
+  .app .settings-content .setting-row:nth-child(5) { animation-delay: 96ms; }
+  .app .settings-content .setting-row:nth-child(6) { animation-delay: 120ms; }
+  .app .settings-content .setting-row:nth-child(n + 7) { animation-delay: 144ms; }
+
+  /* Tabs, source tabs & sidebar active spring. */
+  .app :is(.tabs, .source-tabs) button.on,
+  .app .settings-nav button.on {
+    animation: kxl-extra-select 250ms var(--motion-spring);
+  }
+
+  /* Cascading rows & grids across library, resources, download, accounts, news & skins. */
+  .app .resource-list .resource-row:nth-child(-n + 12),
+  .app .timeline .version-row:nth-child(-n + 12),
+  .app .project-results .project-result-row:nth-child(-n + 12),
+  .app .server-list .server-row:nth-child(-n + 12) {
+    animation: kxl-row-cascade 260ms var(--motion-emphasized) backwards;
+  }
+  .app :is(.resource-row, .version-row, .project-result-row, .server-row):nth-child(2) { animation-delay: 22ms; }
+  .app :is(.resource-row, .version-row, .project-result-row, .server-row):nth-child(3) { animation-delay: 44ms; }
+  .app :is(.resource-row, .version-row, .project-result-row, .server-row):nth-child(4) { animation-delay: 66ms; }
+  .app :is(.resource-row, .version-row, .project-result-row, .server-row):nth-child(5) { animation-delay: 88ms; }
+  .app :is(.resource-row, .version-row, .project-result-row, .server-row):nth-child(6) { animation-delay: 110ms; }
+  .app :is(.resource-row, .version-row, .project-result-row, .server-row):nth-child(7) { animation-delay: 130ms; }
+  .app :is(.resource-row, .version-row, .project-result-row, .server-row):nth-child(8) { animation-delay: 148ms; }
+  .app :is(.resource-row, .version-row, .project-result-row, .server-row):nth-child(n + 9):nth-child(-n + 12) { animation-delay: 165ms; }
+
+  .app :is(.library-grid, .account-grid, .news-grid, .wardrobe-grid) > :nth-child(-n + 12) {
+    animation: kxl-card-pop 320ms var(--motion-spring) backwards;
+  }
+  .app :is(.library-grid, .account-grid, .news-grid, .wardrobe-grid) > :nth-child(2) { animation-delay: 35ms; }
+  .app :is(.library-grid, .account-grid, .news-grid, .wardrobe-grid) > :nth-child(3) { animation-delay: 70ms; }
+  .app :is(.library-grid, .account-grid, .news-grid, .wardrobe-grid) > :nth-child(4) { animation-delay: 105ms; }
+  .app :is(.library-grid, .account-grid, .news-grid, .wardrobe-grid) > :nth-child(5) { animation-delay: 140ms; }
+  .app :is(.library-grid, .account-grid, .news-grid, .wardrobe-grid) > :nth-child(6) { animation-delay: 175ms; }
+  .app :is(.library-grid, .account-grid, .news-grid, .wardrobe-grid) > :nth-child(n + 7):nth-child(-n + 12) { animation-delay: 205ms; }
+
+  /* Floating selection bar, badges, notices & progress bars. */
+  .app .resource-selection-bar {
+    animation: kxl-bar-spring-up 280ms var(--motion-spring) both;
+  }
+  .app .badge {
+    animation: kxl-badge-pop 240ms var(--motion-spring) backwards;
+  }
+  .app .download-task-card {
+    animation: kxl-card-pop 280ms var(--motion-spring) backwards;
+  }
+  .app .instance-select-menu {
+    animation: kxl-popover-spring 200ms var(--motion-spring) both;
+    transform-origin: top center;
+  }
+  .app .switch i {
+    transition:
+      transform 260ms var(--motion-spring),
+      background-color 180ms var(--motion-standard),
+      box-shadow 180ms var(--motion-standard);
+  }
+  .app .switch:not(.on) i {
+    animation: kxl-extra-thumb-off 240ms var(--motion-emphasized);
+  }
+  .app .progress-bar > i {
+    position: relative;
+    overflow: hidden;
+    transition: width 260ms var(--motion-ease);
+  }
+  .app .progress-bar > i::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(255 255 255 / 32%) 50%,
+      transparent 100%
+    );
+    animation: kxl-progress-flow 1.6s linear infinite;
+  }
+  .app :is(.input, .search, .choice-trigger) {
+    transition:
+      border-color 170ms var(--motion-standard),
+      background-color 170ms var(--motion-standard),
+      box-shadow 200ms var(--motion-standard),
+      transform 180ms var(--motion-spring);
+  }
+  .app :is(.input:focus, .search:focus-within, .choice-trigger.open) {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* Loader cards hover lift, icon bounce & sheen. */
+  .app .loader-grid > button:not(:disabled):hover {
+    transform: translateY(-4px) scale(1.018);
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+    box-shadow: 0 10px 24px rgb(0 0 0 / 22%);
+  }
+  .app .loader-grid > button:not(:disabled):hover .loader-icon,
+  .app .loader-grid > button:not(:disabled):hover .loader-letter {
+    transform: translateY(-2px) scale(1.12) rotate(-4deg);
+  }
+  .app .loader-grid > button:not(:disabled):active {
+    transform: scale(0.965);
+    transition-duration: 70ms;
+  }
+
+  /* Version picker & resource row icon reactions. */
+  .app .version-options > button:hover {
+    transform: translateX(3px);
+  }
+  .app .resource-row .resource-monogram,
+  .app .project-result-row .project-icon,
+  .app .instance-card .instance-icon,
+  .app .news-card img,
+  .app .news-feature img {
+    transition: transform 240ms var(--motion-spring);
+  }
+  .app .resource-row:hover .resource-monogram,
+  .app .project-result-row:hover .project-icon {
+    transform: scale(1.08) rotate(-3deg);
+  }
+  .app .instance-card:hover .instance-icon {
+    transform: scale(1.09) translateY(-2px) rotate(-3deg);
+  }
+  .app .news-card:hover img,
+  .app .news-feature:hover img {
+    transform: scale(1.035);
+  }
+
+  /* Resource action buttons micro-reactions. */
+  .app .resource-row-actions .btn > svg {
+    transition: transform 180ms var(--motion-spring);
+  }
+  .app .resource-row-actions .btn:hover > svg.lucide-arrow-up {
+    transform: translateY(-2px);
+  }
+  .app .resource-row-actions .btn:hover > svg.lucide-arrow-down {
+    transform: translateY(2px);
+  }
+  .app .resource-row-actions .btn:hover > svg.lucide-trash-2 {
+    transform: rotate(-10deg) scale(1.12);
+  }
+  .app .resource-row-actions .btn:hover > svg.lucide-circle-minus,
+  .app .resource-row-actions .btn:hover > svg.lucide-circle-check,
+  .app .resource-row-actions .btn:hover > svg.lucide-eye {
+    transform: scale(1.14);
+  }
+
+  /* Cards subtle hover sheen pass. */
+  .app :is(.instance-card, .project-card, .account-card, .wardrobe-card)::after {
+    content: "";
+    position: absolute;
+    inset: -35% -60%;
+    background: linear-gradient(
+      112deg,
+      transparent 40%,
+      rgb(255 255 255 / 10%) 50%,
+      transparent 60%
+    );
+    transform: translateX(-70%) rotate(-8deg);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .app :is(.instance-card, .project-card, .account-card, .wardrobe-card):hover::after {
+    animation: kxl-extra-shine 620ms var(--motion-emphasized);
+  }
+
+  /* Window controls subtle tactile response. */
+  .app .window-controls > button {
+    transition:
+      transform 170ms var(--motion-spring),
+      background-color 140ms var(--motion-standard),
+      color 140ms var(--motion-standard);
+  }
+  .app .window-controls > button:hover {
+    transform: scale(1.08);
+  }
+  .app .window-controls > .window-close > svg {
+    transition: rotate 180ms var(--motion-spring);
+  }
+  .app .window-controls > .window-close:hover > svg {
+    rotate: 90deg;
+  }
+}
+
+@keyframes kxl-overlay-bloom {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes kxl-overlay-dismiss {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes kxl-modal-bloom {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.008);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-modal-dismiss {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.935);
+  }
+}
+@keyframes kxl-modal-slide-x {
+  from {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-modal-block-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-modal-action-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-loader-card-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.9);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.018);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-field-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-tab-stage-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-row-cascade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-card-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.955);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-bar-spring-up {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+@keyframes kxl-badge-pop {
+  0% {
+    opacity: 0;
+    scale: 0.82;
+  }
+  70% {
+    opacity: 1;
+    scale: 1.05;
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes kxl-popover-spring {
+  from {
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes kxl-extra-thumb-off {
+  0% {
+    scale: 0.86 1;
+  }
+  55% {
+    scale: 1.08 0.95;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes kxl-progress-flow {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* ==========================================================================
+   Global Extended Motion Suite:
+   Checkboxes/Radios, Sliding Tab Pill, Cursor Spotlight, 3D Card Tilt,
+   Tap Rings, Home/Music/Assistant/Settings/Download/News/Skin Choreography
+   ========================================================================== */
+
+/* Expanded ripple wave containers. */
+.app
+  :is(
+    .tabs button,
+    .source-tabs button,
+    .version-options > button,
+    .home-launch-button,
+    .home-launch-options,
+    .home-account-trigger,
+    .home-menu-row,
+    .theme-choices button,
+    .window-presets button,
+    .choice-option,
+    .music-platform-grid > button,
+    .native-song,
+    .wardrobe-card-select,
+    .wardrobe-front-back button,
+    .modal > header > button,
+    .window-controls > button,
+    .download-task-card
+  ) {
+  position: relative;
+  overflow: hidden;
+}
+.app .settings-content > .card {
+  position: relative;
+}
+
+/* Diamond click spark spawned by motionFeedback.js. */
+.kxl-spark {
+  position: absolute;
+  z-index: 165;
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 82%, white);
+}
+
+/* Global sliding active pill indicator on every Tabs bar. */
+.app .tabs.motion-tabs {
+  position: relative;
+  isolation: isolate;
+}
+.app .tabs.motion-tabs > .kxl-tab-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  width: var(--selection-width, 0px);
+  height: var(--selection-height, 0px);
+  transform: translate3d(var(--selection-x, 0px), var(--selection-y, 0px), 0);
+  border-radius: 10px 10px 0 0;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  opacity: var(--selection-ready, 0);
+  pointer-events: none;
+  transition:
+    transform 300ms var(--motion-spring),
+    width 300ms var(--motion-spring),
+    height 260ms var(--motion-spring),
+    opacity 160ms var(--motion-standard);
+}
+.app .tabs.motion-tabs > button {
+  position: relative;
+  z-index: 1;
+}
+
+/* Global Checkbox & Radio spring bounce, checkmark flourish & halo ring. */
+.app :where(input[type="checkbox"], input[type="radio"]) {
+  position: relative;
+  transition:
+    transform 220ms var(--motion-spring),
+    background-color 180ms var(--motion-standard),
+    border-color 180ms var(--motion-standard),
+    box-shadow 220ms var(--motion-standard);
+}
+.app :where(input[type="checkbox"], input[type="radio"])::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 1.5px solid var(--accent);
+  opacity: 0;
+  transform: scale(0.75);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Checkbox & radio check / uncheck / label micro-motion. */
+  .app input[type="checkbox"]:checked,
+  .app input[type="radio"]:checked {
+    animation: kxl-check-box-pop 340ms var(--motion-spring);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+  .app input[type="checkbox"]:not(:checked),
+  .app input[type="radio"]:not(:checked) {
+    animation: kxl-check-box-uncheck 200ms var(--motion-ease);
+  }
+  .app input[type="checkbox"]:checked::after,
+  .app input[type="radio"]:checked::after {
+    animation: kxl-check-ring 440ms var(--motion-emphasized) forwards;
+  }
+  .app input[type="checkbox"]:checked::before {
+    animation: kxl-checkmark-spring 320ms var(--motion-spring) both;
+  }
+  .app input[type="checkbox"]:indeterminate::before {
+    animation: kxl-badge-pop 240ms var(--motion-spring) both;
+  }
+  .app input[type="radio"]:checked::before {
+    animation: kxl-radio-dot-pop 300ms var(--motion-spring) both;
+  }
+  .app input:is([type="checkbox"], [type="radio"]):active {
+    transform: scale(0.84);
+    transition-duration: 60ms;
+  }
+  .app label:has(> input[type="checkbox"]),
+  .app label:has(> input[type="radio"]) {
+    transition: color 160ms var(--motion-standard), transform 180ms var(--motion-spring);
+  }
+
+  /* Subtle magnetic micro-pull on compact key actions (pure position, zero light). */
+  .app [data-kxl-magnet="true"] {
+    translate: var(--kxl-tx, 0px) var(--kxl-ty, 0px);
+  }
+  .app :is(.home-launch-button, .assistant-orb, .color-dots button) {
+    transition:
+      translate 220ms var(--motion-spring),
+      transform 200ms var(--motion-spring),
+      background-color 160ms var(--motion-standard),
+      border-color 160ms var(--motion-standard),
+      box-shadow 200ms var(--motion-standard);
+  }
+
+  /* Navigation chrome & taskbar polish. */
+  .app .nav > button.brand .logo {
+    transition: transform 280ms var(--motion-spring), filter 220ms var(--motion-standard);
+  }
+  .app .navigation-notch > span {
+    transition: transform 220ms var(--motion-spring), opacity 180ms var(--motion-standard);
+  }
+  .app .taskbar {
+    animation: kxl-taskbar-rise 360ms var(--motion-spring) 40ms backwards;
+  }
+  .app .taskbar .dot,
+  .app .status-dot {
+    animation: kxl-dot-pulse 2.8s ease-in-out infinite;
+  }
+
+  /* Home dock, account switcher, launch button & popovers. */
+  .app .home-account-trigger,
+  .app .home-launch-options {
+    transition:
+      transform 200ms var(--motion-spring),
+      background-color 160ms var(--motion-standard),
+      border-color 160ms var(--motion-standard),
+      box-shadow 200ms var(--motion-standard);
+  }
+  .app .home-launch-options[aria-expanded="true"] > svg {
+    rotate: 180deg;
+  }
+  .app .home-popover {
+    animation: kxl-home-popover-bloom 260ms var(--motion-spring) both;
+    transform-origin: bottom center;
+  }
+  .app .home-popover .home-menu-row {
+    animation: kxl-row-cascade 220ms var(--motion-emphasized) backwards;
+    transition:
+      transform 180ms var(--motion-spring),
+      background-color 150ms var(--motion-standard);
+  }
+  .app .home-popover .home-menu-row:nth-child(2) { animation-delay: 28ms; }
+  .app .home-popover .home-menu-row:nth-child(3) { animation-delay: 56ms; }
+  .app .home-popover .home-menu-row:nth-child(4) { animation-delay: 84ms; }
+  .app .home-account-switcher[data-open="true"] .home-account-choice {
+    animation: kxl-row-cascade 220ms var(--motion-emphasized) backwards;
+  }
+  .app .home-account-switcher[data-open="true"] .home-account-choice:nth-child(2) { animation-delay: 25ms; }
+  .app .home-account-switcher[data-open="true"] .home-account-choice:nth-child(3) { animation-delay: 50ms; }
+  .app .home-account-switcher[data-open="true"] .home-account-choice:nth-child(n + 4) { animation-delay: 75ms; }
+
+  /* Settings sidebar, color dots, theme & window preset micro-animations. */
+  .app .settings-sidebar {
+    animation: kxl-slide-from-left 300ms var(--motion-emphasized) backwards;
+  }
+  .app .settings-card-head .settings-card-icon {
+    animation: kxl-extra-theme 360ms var(--motion-spring) 30ms backwards;
+  }
+  .app .color-dots button {
+    animation: kxl-badge-pop 260ms var(--motion-spring) backwards;
+    transition:
+      transform 200ms var(--motion-spring),
+      box-shadow 180ms var(--motion-standard);
+  }
+  .app .color-dots button:nth-child(2) { animation-delay: 20ms; }
+  .app .color-dots button:nth-child(3) { animation-delay: 40ms; }
+  .app .color-dots button:nth-child(4) { animation-delay: 60ms; }
+  .app .color-dots button:nth-child(5) { animation-delay: 80ms; }
+  .app .color-dots button:nth-child(n + 6) { animation-delay: 100ms; }
+  .app :is(.theme-choices, .window-presets) button {
+    transition:
+      transform 200ms var(--motion-spring),
+      background-color 160ms var(--motion-standard),
+      border-color 160ms var(--motion-standard),
+      box-shadow 180ms var(--motion-standard);
+  }
+  .app :is(.theme-choices, .window-presets) button.on {
+    animation: kxl-extra-select 260ms var(--motion-spring);
+  }
+
+  /* Music, Assistant, Workshop, Downloads & Drop Overlay. */
+  .app .music-panel,
+  .app .assistant-panel,
+  .app .agent-panel {
+    animation: kxl-panel-bloom 300ms var(--motion-spring) backwards;
+  }
+  .app .music-platform-grid > button {
+    animation: kxl-card-pop 280ms var(--motion-spring) backwards;
+    transition:
+      transform 200ms var(--motion-spring),
+      background-color 160ms var(--motion-standard),
+      border-color 160ms var(--motion-standard);
+  }
+  .app .music-platform-grid > button:nth-child(2) { animation-delay: 35ms; }
+  .app .music-platform-grid > button:nth-child(3) { animation-delay: 70ms; }
+  .app .music-platform-grid > button:nth-child(4) { animation-delay: 105ms; }
+  .app .assistant-message.user {
+    animation: kxl-msg-right 240ms var(--motion-spring) backwards;
+  }
+  .app .assistant-message:not(.user) {
+    animation: kxl-msg-left 260ms var(--motion-spring) backwards;
+  }
+  .app .download-completion-island {
+    animation: kxl-island-pop 340ms var(--motion-spring) both;
+  }
+  .app .drop-overlay {
+    animation: kxl-overlay-bloom 200ms var(--motion-ease) both;
+  }
+  .app .drop-overlay > svg {
+    animation: kxl-drop-float 1.6s ease-in-out infinite;
+  }
+
+  /* News hero, Accounts, Instance KV rows, Help grid, Wardrobe & Skeleton shimmer. */
+  .app .news-feature {
+    animation: kxl-card-pop 340ms var(--motion-spring) backwards;
+  }
+  .app .account-card.selected-account {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 52%, transparent),
+      0 10px 26px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  .app .account-card.selected-account .ok-text {
+    animation: kxl-check-flourish 360ms var(--motion-spring) both;
+  }
+  .app .kv {
+    animation: kxl-row-cascade 240ms var(--motion-emphasized) backwards;
+  }
+  .app .kv:nth-child(2) { animation-delay: 24ms; }
+  .app .kv:nth-child(3) { animation-delay: 48ms; }
+  .app .kv:nth-child(4) { animation-delay: 72ms; }
+  .app .kv:nth-child(5) { animation-delay: 96ms; }
+  .app .kv:nth-child(n + 6) { animation-delay: 120ms; }
+  .app .help-grid .card {
+    animation: kxl-card-pop 300ms var(--motion-spring) backwards;
+    transition:
+      transform 220ms var(--motion-spring),
+      border-color 180ms var(--motion-standard),
+      box-shadow 200ms var(--motion-standard);
+  }
+  .app .help-grid .card:nth-child(2) { animation-delay: 45ms; }
+  .app .help-grid .card:nth-child(3) { animation-delay: 90ms; }
+  .app .help-grid .card:nth-child(n + 4) { animation-delay: 135ms; }
+  .app .wardrobe-stage-wrap {
+    animation: kxl-tab-stage-in 320ms var(--motion-emphasized) backwards;
+  }
+  .app .skeleton {
+    position: relative;
+    overflow: hidden;
+  }
+  .app .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 30%,
+      rgb(255 255 255 / 12%) 50%,
+      transparent 70%
+    );
+    animation: kxl-progress-flow 1.5s ease-in-out infinite;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* Checkbox & radio hover micro-lift + label nudge. */
+  .app label:has(> input[type="checkbox"]:enabled):hover > input[type="checkbox"],
+  .app label:has(> input[type="radio"]:enabled):hover > input[type="radio"],
+  .app input:is([type="checkbox"], [type="radio"]):enabled:hover {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  .app label:has(> input[type="checkbox"]:enabled):hover,
+  .app label:has(> input[type="radio"]:enabled):hover {
+    transform: translateX(2px);
+  }
+
+  /* Navigation, home dock & chrome hover flourishes. */
+  .app .nav > button.brand:hover .logo {
+    transform: scale(1.12) rotate(-8deg);
+  }
+  .app .navigation-notch:hover > span {
+    transform: scaleX(1.24);
+  }
+  .app .home-account-trigger:hover {
+    transform: translateY(-2px);
+  }
+  .app .home-launch-options:hover {
+    transform: translateY(-1px) scale(1.03);
+  }
+  .app .home-menu-row:hover {
+    transform: translateX(3px);
+  }
+  .app .color-dots button:hover {
+    transform: scale(1.2);
+  }
+  .app :is(.theme-choices, .window-presets) button:hover {
+    transform: translateY(-2px);
+  }
+  .app .music-platform-grid > button:hover,
+  .app .help-grid .card:hover,
+  .app .download-task-card:hover {
+    transform: translateY(-3px);
+  }
+  .app input[type="range"]:hover::-webkit-slider-thumb {
+    scale: 1.14;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .app .pagination .btn:not(:disabled):hover {
+    transform: translateY(-1px) scale(1.03);
+  }
+}
+
+@keyframes kxl-check-box-pop {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(0.8);
+  }
+  68% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes kxl-check-box-uncheck {
+  0% {
+    transform: scale(0.86);
+  }
+  65% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes kxl-check-ring {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.95);
+  }
+}
+@keyframes kxl-checkmark-spring {
+  0% {
+    opacity: 0;
+    transform: translateY(1px) rotate(18deg) scale(0.3);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-1.5px) rotate(48deg) scale(1.2);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-1px) rotate(45deg) scale(1);
+  }
+}
+@keyframes kxl-radio-dot-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.28);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes kxl-taskbar-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-dot-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.72;
+  }
+}
+@keyframes kxl-home-popover-bloom {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.94);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.012);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-slide-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-panel-bloom {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-msg-right {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-msg-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-island-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.9);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-drop-float {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-8px) scale(1.06);
+  }
+}
+
+/* ==========================================================================
+   Refreshed Global Choreography (Zero Mouse Lighting):
+   - Modals: Soft-Focus Iris Unfold / Fold
+   - Feature & Loader Cards: 3D Perspective Flip-Unfold
+   - Lists, Rows & Settings: Horizontal Curtain Glide
+   - Tab & Category Stages: Depth Focus Reveal
+   - Popovers & Selection Bars: Clip-Path Smooth Unfold
+   - Selective Hop Kept: Checkboxes/Radios, Toasts, Islands, Badges & Iconic Hover/Click
+   ========================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  /* Modals: smooth natural opening/closing transition (no snap, no underlying page bleed). */
+  .app .overlay > .modal {
+    animation: kxl-modal-natural-open 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: 50% 48%;
+  }
+  .app .overlay.is-exiting > .modal,
+  .app .is-exiting .overlay > .modal {
+    animation: kxl-modal-natural-close var(--motion-dialog-exit, 210ms) cubic-bezier(0.32, 0, 0.67, 0) both;
+  }
+
+  /* Modal loader cards & version picker items: post-open component hop cascade. */
+  .app .overlay > .modal .loader-grid > button {
+    animation: kxl-comp-hop 440ms var(--motion-spring) backwards;
+  }
+  .app .overlay > .modal .version-options > button {
+    animation: kxl-comp-hop 400ms var(--motion-spring) backwards;
+  }
+  .app .overlay > .modal .version-options > button:nth-child(1) { animation-delay: 120ms; }
+  .app .overlay > .modal .version-options > button:nth-child(2) { animation-delay: 155ms; }
+  .app .overlay > .modal .version-options > button:nth-child(3) { animation-delay: 190ms; }
+  .app .overlay > .modal .version-options > button:nth-child(4) { animation-delay: 225ms; }
+  .app .overlay > .modal .version-options > button:nth-child(5) { animation-delay: 260ms; }
+  .app .overlay > .modal .version-options > button:nth-child(n + 6) { animation-delay: 295ms; }
+
+  /* Grid cards on pages: smooth 3D flip-unfold cascade. */
+  .app :is(.library-grid, .account-grid, .news-grid, .wardrobe-grid) > :nth-child(-n + 12),
+  .app .download-task-card,
+  .app .help-grid .card {
+    animation: kxl-flip-unfold 360ms var(--motion-emphasized) backwards;
+    transform-origin: 50% 0%;
+  }
+
+  /* Lists, rows, settings & KV pairs: crisp horizontal curtain glide. */
+  .app .resource-list .resource-row:nth-child(-n + 12),
+  .app .timeline .version-row:nth-child(-n + 12),
+  .app .project-results .project-result-row:nth-child(-n + 12),
+  .app .server-list .server-row:nth-child(-n + 12),
+  .app .settings-content .setting-row,
+  .app .version-options > button,
+  .app .kv {
+    animation: kxl-curtain-glide 290ms var(--motion-emphasized) backwards;
+  }
+
+  /* Tab & category stages: smooth depth focus reveal. */
+  .app .kxl-tab-stage,
+  .app .settings-content > .card,
+  .app .wardrobe-stage-wrap {
+    animation: kxl-depth-reveal 300ms var(--motion-emphasized) backwards;
+  }
+
+  /* Popovers & selection bar: crisp clip-path unfold from anchor edge. */
+  .app .home-popover,
+  .app .instance-select-menu {
+    animation: kxl-clip-unfold 250ms var(--motion-emphasized) both;
+  }
+  .app .resource-selection-bar {
+    animation: kxl-bar-unfold 280ms var(--motion-emphasized) both;
+  }
+
+  /* Smooth non-hopping glide for text badges, toasts & completion islands. */
+  .app .badge,
+  .app .release-update-chip {
+    animation: kxl-soft-fade-in 240ms var(--motion-emphasized) backwards;
+  }
+  .app .toast,
+  .app .download-completion-island {
+    animation: kxl-depth-reveal 260ms var(--motion-emphasized) both;
+  }
+  /* Selective Jump / Hop kept ONLY on pure icon/graphic elements (never text). */
+  .app :is(.empty-icon, .empty > svg, .empty-state > svg) {
+    animation: kxl-icon-hop 500ms var(--motion-spring) 60ms backwards;
+  }
+}
+
+@keyframes kxl-soft-fade-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes kxl-modal-natural-open {
+  0% {
+    opacity: 0;
+    filter: blur(5px);
+    transform: translate3d(0, 22px, 0) scale(0.93);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: none;
+  }
+}
+@keyframes kxl-modal-natural-close {
+  0% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translate3d(0, 14px, 0) scale(0.94);
+  }
+}
+@keyframes kxl-comp-hop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.92);
+  }
+  52% {
+    opacity: 1;
+    transform: translate3d(0, -5px, 0) scale(1.022);
+  }
+  78% {
+    transform: translate3d(0, 1.5px, 0) scale(0.994);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-iris-unfold {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translate3d(0, 18px, 0) scale(0.94, 0.9);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: none;
+  }
+}
+@keyframes kxl-iris-fold {
+  0% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translate3d(0, 12px, 0) scale(0.95, 0.92);
+  }
+}
+@keyframes kxl-flip-unfold {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateX(10deg) translate3d(0, 14px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-curtain-glide {
+  0% {
+    opacity: 0;
+    filter: blur(2px);
+    transform: translate3d(-14px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: none;
+  }
+}
+@keyframes kxl-depth-reveal {
+  0% {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translate3d(0, 8px, 0) scale(0.978);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: none;
+  }
+}
+@keyframes kxl-clip-unfold {
+  0% {
+    opacity: 0;
+    clip-path: inset(16% 0 0 0 round 14px);
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 14px);
+    transform: none;
+  }
+}
+@keyframes kxl-bar-unfold {
+  0% {
+    opacity: 0;
+    clip-path: inset(30% 10% 0 10% round 10px);
+    transform: translate(-50%, 14px);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 10px);
+    transform: translate(-50%, 0);
+  }
+}
+@keyframes kxl-icon-hop {
+  0% {
+    transform: translateY(0) scale(1, 1) rotate(0deg);
+  }
+  18% {
+    transform: translateY(2px) scale(1.1, 0.88) rotate(0deg);
+  }
+  48% {
+    transform: translateY(-8px) scale(0.92, 1.14) rotate(-8deg);
+  }
+  75% {
+    transform: translateY(1px) scale(1.06, 0.94) rotate(4deg);
+  }
+  90% {
+    transform: translateY(-2px) scale(1.01, 1.02) rotate(-1deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes kxl-badge-hop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.78);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.08);
+  }
+  80% {
+    transform: translateY(1px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-toast-hop {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.9);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.025);
+  }
+  80% {
+    transform: translateY(1.5px) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-island-hop {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.86);
+  }
+  52% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.04);
+  }
+  78% {
+    transform: translateY(2px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   Extended All-Surface Motion Suite (Zero Mouse Lighting, Zero Text Hop):
+   Page Depth Transitions, Directory Bar, Action Cascades, Toolbox, Music Vinyl,
+   Wardrobe, Assistant, Timeline, Details & Smart Directional Lucide Icon Motion
+   ========================================================================== */
+.app
+  :is(
+    .toolbox-thread-preset,
+    .music-sidebar button,
+    .music-track-main,
+    .assistant-context-tags button,
+    .agent-actions button,
+    .toolbox-bar-fill
+  ) {
+  position: relative;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Page-to-page directional depth-focus transition. */
+  .app .page-content:not(.home).page-entering {
+    animation: kxl-page-depth-in 320ms var(--motion-emphasized) backwards;
+  }
+  .app:not(.page-home) .page-content:not(.home).page-leaving {
+    animation: kxl-page-depth-out 170ms var(--motion-standard) forwards;
+  }
+
+  /* Global top chrome, directory bar, filter bars, tabs & pagination entrances. */
+  .app .game-directory-bar,
+  .app .news-filter-row,
+  .app .tabs.motion-tabs,
+  .app .source-tabs,
+  .app .pagination {
+    animation: kxl-depth-reveal 280ms var(--motion-emphasized) backwards;
+  }
+  .app .download-sidebar,
+  .app .filters {
+    animation: kxl-slide-from-left 300ms var(--motion-emphasized) backwards;
+  }
+  .app .filters label {
+    animation: kxl-curtain-glide 260ms var(--motion-emphasized) backwards;
+  }
+  .app .filters label:nth-child(2) { animation-delay: 28ms; }
+  .app .filters label:nth-child(3) { animation-delay: 56ms; }
+  .app .filters label:nth-child(4) { animation-delay: 84ms; }
+  .app .filters label:nth-child(n + 5) { animation-delay: 110ms; }
+
+  /* Action button cascades in headers, version detail & resource toolbars. */
+  .app .page-head .actions > .btn,
+  .app .resource-management-actions > .btn,
+  .app .mod-update-filters .chip,
+  .app .assistant-context-tags button,
+  .app .agent-actions button {
+    animation: kxl-chip-glide 260ms var(--motion-emphasized) backwards;
+  }
+  .app :is(.page-head .actions > .btn, .resource-management-actions > .btn, .mod-update-filters .chip, .assistant-context-tags button, .agent-actions button):nth-child(2) { animation-delay: 30ms; }
+  .app :is(.page-head .actions > .btn, .resource-management-actions > .btn, .mod-update-filters .chip, .assistant-context-tags button, .agent-actions button):nth-child(3) { animation-delay: 60ms; }
+  .app :is(.page-head .actions > .btn, .resource-management-actions > .btn, .mod-update-filters .chip, .assistant-context-tags button, .agent-actions button):nth-child(4) { animation-delay: 90ms; }
+  .app :is(.page-head .actions > .btn, .resource-management-actions > .btn, .mod-update-filters .chip, .assistant-context-tags button, .agent-actions button):nth-child(5) { animation-delay: 120ms; }
+  .app :is(.page-head .actions > .btn, .resource-management-actions > .btn, .mod-update-filters .chip, .assistant-context-tags button, .agent-actions button):nth-child(n + 6) { animation-delay: 150ms; }
+
+  /* Settings navigation items stagger in cleanly from left. */
+  .app .settings-nav button {
+    animation: kxl-curtain-glide 260ms var(--motion-emphasized) backwards;
+  }
+  .app .settings-nav button:nth-child(2) { animation-delay: 26ms; }
+  .app .settings-nav button:nth-child(3) { animation-delay: 52ms; }
+  .app .settings-nav button:nth-child(4) { animation-delay: 78ms; }
+  .app .settings-nav button:nth-child(5) { animation-delay: 104ms; }
+  .app .settings-nav button:nth-child(6) { animation-delay: 130ms; }
+  .app .settings-nav button:nth-child(7) { animation-delay: 156ms; }
+  .app .settings-nav button:nth-child(n + 8) { animation-delay: 180ms; }
+
+  /* Toolbox cards, metrics, tasks & progress bars. */
+  .app .toolbox-card,
+  .app .toolbox-metric,
+  .app .toolbox-task-item {
+    animation: kxl-flip-unfold 340ms var(--motion-emphasized) backwards;
+    transition:
+      transform 220ms var(--motion-spring),
+      border-color 180ms var(--motion-standard),
+      box-shadow 200ms var(--motion-standard);
+  }
+  .app .toolbox-card:nth-child(2) { animation-delay: 60ms; }
+  .app .toolbox-card:nth-child(3) { animation-delay: 120ms; }
+  .app .toolbox-metric:nth-child(2) { animation-delay: 35ms; }
+  .app .toolbox-metric:nth-child(3) { animation-delay: 70ms; }
+  .app .toolbox-metric:nth-child(4) { animation-delay: 105ms; }
+  .app .toolbox-bar-fill {
+    transition: width 320ms var(--motion-ease);
+  }
+  .app .toolbox-bar-fill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(255 255 255 / 30%) 50%,
+      transparent 100%
+    );
+    animation: kxl-progress-flow 1.8s linear infinite;
+  }
+  .app .toolbox-thread-preset {
+    transition:
+      transform 190ms var(--motion-spring),
+      background-color 150ms var(--motion-standard),
+      border-color 150ms var(--motion-standard);
+  }
+
+  /* Download timeline dots & resource drag drop-hint. */
+  .app .timeline-dot {
+    transition: transform 220ms var(--motion-spring), box-shadow 220ms var(--motion-standard);
+  }
+  .app .timeline-dot.ok {
+    animation: kxl-dot-pulse 3.2s ease-in-out infinite;
+  }
+  .app .resource-drop-hint {
+    animation: kxl-depth-reveal 240ms var(--motion-spring) both;
+  }
+  .app .resource-drop-hint > svg {
+    animation: kxl-drop-float 1.5s ease-in-out infinite;
+  }
+
+  /* Home dock: gentle ambient sheen ribbon on launch button + chevron flip. */
+  .app .home-account-trigger[aria-expanded="true"] > svg:last-child {
+    rotate: 180deg;
+  }
+  .app .home-account-trigger > svg:last-child {
+    transition: rotate 220ms var(--motion-spring);
+  }
+  .app .home-launch-button::after {
+    content: "";
+    position: absolute;
+    inset: -35% -60%;
+    background: linear-gradient(
+      110deg,
+      transparent 40%,
+      rgb(255 255 255 / 16%) 50%,
+      transparent 60%
+    );
+    transform: translateX(-75%) rotate(-8deg);
+    opacity: 0;
+    pointer-events: none;
+    animation: kxl-ambient-sheen 5.2s var(--motion-emphasized) 1.2s infinite;
+  }
+
+  /* Music player: spinning vinyl when playing + staggered sidebar & track list. */
+  .app .music-disc.playing {
+    animation: kxl-vinyl-spin 6.5s linear infinite;
+  }
+  .app .music-sidebar {
+    animation: kxl-slide-from-left 280ms var(--motion-emphasized) backwards;
+  }
+  .app .music-content-head,
+  .app .music-player-bar {
+    animation: kxl-depth-reveal 280ms var(--motion-emphasized) 40ms backwards;
+  }
+  .app .music-track:nth-child(-n + 12) {
+    animation: kxl-curtain-glide 260ms var(--motion-emphasized) backwards;
+  }
+  .app .music-track:nth-child(2) { animation-delay: 20ms; }
+  .app .music-track:nth-child(3) { animation-delay: 40ms; }
+  .app .music-track:nth-child(4) { animation-delay: 60ms; }
+  .app .music-track:nth-child(5) { animation-delay: 80ms; }
+  .app .music-track:nth-child(6) { animation-delay: 100ms; }
+  .app .music-track:nth-child(n + 7):nth-child(-n + 12) { animation-delay: 120ms; }
+
+  /* Skin wardrobe & assistant panels choreography. */
+  .app .wardrobe-studio,
+  .app .wardrobe-inspector {
+    animation: kxl-depth-reveal 300ms var(--motion-emphasized) backwards;
+  }
+  .app .wardrobe-inspector { animation-delay: 60ms; }
+  .app .wardrobe-card {
+    transition:
+      transform 220ms var(--motion-spring),
+      border-color 180ms var(--motion-standard),
+      box-shadow 200ms var(--motion-standard);
+  }
+  .app .wardrobe-card .wardrobe-sprite {
+    transition: transform 240ms var(--motion-spring);
+  }
+  .app .assistant-compose {
+    transition:
+      border-color 180ms var(--motion-standard),
+      box-shadow 220ms var(--motion-standard),
+      transform 200ms var(--motion-spring);
+  }
+  .app .assistant-compose:focus-within {
+    transform: translateY(-1px);
+  }
+
+  /* Native <details> open content smooth reveal. */
+  .app details[open] > :not(summary) {
+    animation: kxl-depth-reveal 240ms var(--motion-emphasized) backwards;
+  }
+  .app .search:focus-within > svg {
+    transform: scale(1.12) rotate(-8deg);
+    transition: transform 220ms var(--motion-spring), color 160ms var(--motion-standard);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* Global directional icon micro-motion across all Lucide icons on hover. */
+  .app :is(.btn, button, .home-menu-row, .settings-nav button, .music-sidebar button) > svg:not(.spin) {
+    transition: transform 210ms var(--motion-spring), rotate 210ms var(--motion-spring), scale 210ms var(--motion-spring);
+  }
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-settings,
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-settings-2 {
+    rotate: 45deg;
+  }
+  .app :is(.btn, button, .home-menu-row):not(:disabled):hover > svg.lucide-arrow-right,
+  .app :is(.btn, button, .home-menu-row):not(:disabled):hover > svg.lucide-chevron-right,
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-play {
+    transform: translateX(3px);
+  }
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-arrow-left,
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-chevron-left {
+    transform: translateX(-3px);
+  }
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-arrow-up-right,
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-external-link {
+    transform: translate(2.5px, -2.5px);
+  }
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-upload {
+    transform: translateY(-2.5px);
+  }
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-sparkles,
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-wand-sparkles {
+    transform: scale(1.16) rotate(16deg);
+  }
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-wrench {
+    rotate: -18deg;
+  }
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-package-open,
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-package-plus,
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-image-plus {
+    transform: scale(1.13) rotate(-6deg);
+  }
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-shield-check,
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-check-square,
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-eye {
+    scale: 1.14;
+  }
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-trash-2 {
+    transform: rotate(-10deg) scale(1.1);
+  }
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-rocket,
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-send,
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-send-horizontal {
+    transform: translate(3px, -2.5px) rotate(-10deg) scale(1.12);
+  }
+  .app :is(.btn, button):not(:disabled):hover > svg.lucide-sliders-horizontal {
+    transform: translateX(2px) scale(1.08);
+  }
+
+  /* Timeline row, toolbox, wardrobe, music & import zone hover reactions. */
+  .app .version-row:hover .timeline-dot {
+    transform: scale(1.45);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+  .app .toolbox-metric:hover,
+  .app .toolbox-task-item:hover {
+    transform: translateY(-2px);
+  }
+  .app .toolbox-thread-preset:hover {
+    transform: translateY(-1.5px) scale(1.03);
+  }
+  .app .wardrobe-card:hover {
+    transform: translateY(-3px);
+  }
+  .app .wardrobe-card:hover .wardrobe-sprite {
+    transform: translateY(-5px) scale(1.08);
+  }
+  .app .wardrobe-camera button:hover,
+  .app .wardrobe-front-back button:hover {
+    transform: translateY(-1.5px) scale(1.05);
+  }
+  .app .music-sidebar button:hover {
+    transform: translateX(3px);
+  }
+  .app .music-track:hover {
+    transform: translateX(3px);
+  }
+  .app .skin-import-zone:hover > svg {
+    animation: kxl-drop-float 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes kxl-page-depth-in {
+  0% {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translate3d(var(--page-shift, 16px), 6px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: none;
+  }
+}
+@keyframes kxl-page-depth-out {
+  0% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translate3d(calc(var(--page-shift, 16px) * -0.45), 0, 0) scale(0.99);
+  }
+}
+@keyframes kxl-chip-glide {
+  0% {
+    opacity: 0;
+    transform: translate3d(-8px, 6px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes kxl-vinyl-spin {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes kxl-ambient-sheen {
+  0%,
+  72% {
+    transform: translateX(-75%) rotate(-8deg);
+    opacity: 0;
+  }
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateX(75%) rotate(-8deg);
+    opacity: 0;
   }
 }
 

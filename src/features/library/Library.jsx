@@ -1044,7 +1044,7 @@ export function InstanceDetail() {
         onChange={T}
       />
       {tab === "概览" ? (
-        <div className="two-col">
+        <div key={tab} className="two-col kxl-tab-stage">
           <Card>
             <h3>实例信息</h3>
             {[
@@ -1078,7 +1078,7 @@ export function InstanceDetail() {
           </Card>
         </div>
       ) : tab === "设置" ? (
-        <Card>
+        <Card key={tab} className="kxl-tab-stage">
           <h3>仅对本版本生效</h3>
           <p>实例内存、Java 路径、窗口大小与隔离目录。</p>
           <div className="actions">
@@ -1092,7 +1092,8 @@ export function InstanceDetail() {
         </Card>
       ) : (
         <div
-          className={`resource-dropzone ${managed ? "pcl-resource-page" : ""} ${selectedResources.length ? "has-selection" : ""} ${dragging ? "dragging" : ""}`}
+          key={tab}
+          className={`resource-dropzone kxl-tab-stage ${managed ? "pcl-resource-page" : ""} ${selectedResources.length ? "has-selection" : ""} ${dragging ? "dragging" : ""}`}
           onKeyDown={(event) => {
             if (
               !managed ||

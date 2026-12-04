@@ -1,3 +1,9 @@
+# v2.3.5
+
+- 更新了新功能，修复了bug。凌晨两点还在写动效，精神状态异常亢奋
+
+[下载 v2.3.5](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.3.5)
+
 # v2.3.4
 
 - 更新了新功能，修复了bug。刚干完一顿午饭，精神状态拉满

@@ -15,7 +15,7 @@
   border-radius: 5px; box-shadow: none;
 }
 .resource-management-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.pcl-resource-page .resource-management-actions { padding: 14px 16px; background: var(--resource-panel); border-radius: 5px; }
+.pcl-resource-page .resource-management-actions { padding: 14px 16px; background: var(--resource-panel); border-radius: 5px; backdrop-filter: blur(var(--ui-blur)); -webkit-backdrop-filter: blur(var(--ui-blur)); }
 .app .pcl-resource-page .resource-management-actions .btn {
   min-width: 108px; border-radius: 4px; border: 1px solid var(--line);
   box-shadow: none; padding: 8px 16px; background: transparent;
@@ -25,11 +25,12 @@
   border-radius: 999px;
 }
 .app .pcl-resource-page .mod-update-manager,
-.app .pcl-resource-page > .resource-list { padding: 4px 14px 12px; background: var(--resource-panel); border-radius: 5px; }
+.app .pcl-resource-page > .resource-list { padding: 4px 14px 12px; background: var(--resource-panel); border-radius: 5px; backdrop-filter: blur(var(--ui-blur)); -webkit-backdrop-filter: blur(var(--ui-blur)); }
 .app .pcl-resource-page .mod-update-filters { padding-bottom: 8px; border: 0; gap: 4px; }
 .app .pcl-resource-page .mod-update-filters .chip { padding: 4px 10px; box-shadow: none; background: transparent; border-color: transparent; }
 .app .pcl-resource-page .mod-update-filters .chip.on { color: var(--on-accent); background: var(--accent) !important; }
-.app .pcl-resource-page .resource-list { gap: 2px; background: transparent; }
+.app .pcl-resource-page .resource-list { gap: 2px; }
+.app .pcl-resource-page .mod-update-manager .resource-list { background: transparent; }
 .pcl-resource-page .resource-list { user-select: none; }
 .pcl-resource-page[data-selecting="true"] .resource-selection-bar { visibility: hidden; }
 .resource-drag-count {

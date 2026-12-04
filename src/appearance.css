@@ -79,51 +79,52 @@
   text-rendering: optimizeLegibility;
   --text2: color-mix(in srgb, var(--text) 92%, transparent);
   --text3: color-mix(in srgb, var(--text) 86%, transparent);
-  text-shadow:
-    0 1px 2px rgb(0 0 0 / 64%),
-    0 0 8px rgb(0 0 0 / 30%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 48%);
 }
 :root[data-theme="light"] .app[data-translucent="true"] {
-  text-shadow:
-    0 1px 2px rgb(255 255 255 / 76%),
-    0 0 8px rgb(255 255 255 / 42%);
+  text-shadow: none;
 }
 .app[data-translucent="true"] [data-fixed-ink] {
   text-shadow: none;
 }
 .app[data-translucent="true"] [data-adaptive-ink="true"][data-adaptive-polarity="light"] {
-  text-shadow:
-    0 1px 2px rgb(0 0 0 / 68%),
-    0 0 8px rgb(0 0 0 / 32%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 56%);
 }
 .app[data-translucent="true"]
   [data-adaptive-ink="true"][data-adaptive-polarity="light"][data-adaptive-mixed="true"] {
   text-shadow:
-    0 1px 2px rgb(0 0 0 / 86%),
-    0 0 4px rgb(0 0 0 / 54%),
-    0 0 11px rgb(0 0 0 / 36%);
+    0 1px 2px rgb(0 0 0 / 82%),
+    0 0 4px rgb(0 0 0 / 44%);
 }
 .app[data-translucent="true"] [data-adaptive-ink="true"][data-adaptive-polarity="dark"] {
-  text-shadow:
-    0 1px 2px rgb(255 255 255 / 80%),
-    0 0 8px rgb(255 255 255 / 44%);
+  text-shadow: none;
 }
 .app[data-translucent="true"]
   [data-adaptive-ink="true"][data-adaptive-polarity="dark"][data-adaptive-mixed="true"] {
-  text-shadow:
-    0 1px 2px rgb(255 255 255 / 94%),
-    0 0 4px rgb(255 255 255 / 68%),
-    0 0 11px rgb(255 255 255 / 44%);
+  text-shadow: 0 1px 1px rgb(255 255 255 / 28%);
 }
 .app[data-translucent="true"]
-  button[data-adaptive-ink="true"][data-adaptive-polarity="light"]
+  :is(
+    [data-adaptive-ink="true"][data-adaptive-surface="solid"],
+    .btn.primary,
+    .btn.primary[data-adaptive-ink="true"],
+    .chip.on,
+    .chip.on[data-adaptive-ink="true"]
+  ) {
+  text-shadow: none;
+}
+.app[data-translucent="true"]
+  button[data-adaptive-ink="true"][data-adaptive-polarity="light"]:not([data-adaptive-surface="solid"]):not(.primary)
   svg {
-  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 55%));
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 48%));
 }
 .app[data-translucent="true"]
   button[data-adaptive-ink="true"][data-adaptive-polarity="dark"]
+  svg,
+.app[data-translucent="true"]
+  button:is(.primary, [data-adaptive-surface="solid"])[data-adaptive-ink="true"]
   svg {
-  filter: drop-shadow(0 1px 1.5px rgb(255 255 255 / 65%));
+  filter: none;
 }
 .app[data-translucent="true"] .btn:disabled {
   opacity: 0.68;

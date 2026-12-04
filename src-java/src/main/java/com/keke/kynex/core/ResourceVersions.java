@@ -22,6 +22,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 import static com.keke.kynex.core.JsonFiles.required;
 import static com.keke.kynex.core.JsonFiles.text;
@@ -40,7 +44,11 @@ final class ResourceVersions {
         "Iris", "OptiFine", "Canvas", "Vanilla");
     private final CatalogNetwork network;
     private final ResourceCatalog catalog;
-    private record Cached(JsonElement payload, boolean stale) {}
+    private final Semaphore dependencyLookups = new Semaphore(2);
+    private final Set<String> pendingDependencyProjects = ConcurrentHashMap.newKeySet();
+    private record Cached(JsonElement payload, boolean stale, boolean refresh) {
+        Cached(JsonElement payload, boolean stale) { this(payload, stale, false); }
+    }
 
     ResourceVersions(CatalogNetwork network, ResourceCatalog catalog) {
         this.network = network;
@@ -63,11 +71,30 @@ final class ResourceVersions {
         String filterLoader = text(request, "loader", "");
         if ("pixelmap".equals(source)) return pixelmap(root, request, project(request, false), paged);
         String project = project(request, "curseforge".equals(source));
+        String exact = text(request, "exactVersion", "");
+        boolean retry = is(request.get("force"), true);
         var rows = new ArrayList<JsonObject>();
+        var dependencies = new LinkedHashMap<String, List<ProjectInstaller.Wanted>>();
+        boolean showDependencies = paged && is(request.get("withDependencies"), true)
+            && !Set.of("modpacks", "worlds").contains(kind);
         Long next = null;
         Long total = null;
         boolean stale = false;
+        boolean refresh = false;
         if (source.equals("curseforge")) {
+            if (!exact.isEmpty()) {
+                if (!exact.matches("[0-9]{1,18}")) throw new IOException("资源版本 ID 无效");
+                var entry = network.version(source, exact);
+                if (entry == null) entry = object(object(catalog.curseforge("/mods/" + project + "/files/" + exact, Map.of(), request)).get("data"));
+                if (number(entry, "modId", -1) != Long.parseLong(project) || number(entry, "id", -1) != Long.parseLong(exact)
+                    || !extension(text(entry, "fileName", ""), kind) || is(entry.get("isAvailable"), false)
+                    || is(entry.get("isServerPack"), true)) throw new IOException("找不到指定的前置版本");
+                network.rememberVersion(source, exact, entry);
+                var row = curseRow(entry, game, loader, kind, false);
+                if (showDependencies) attachDependencies(List.of(row),
+                    Map.of(exact, ProjectInstaller.requiredDependencies(entry, true)), source, request);
+                return response(List.of(row), paged, null, 1L, false);
+            }
             var parameters = new LinkedHashMap<String, String>();
             parameters.put("pageSize", "50");
             if (!filterGame.isEmpty()) parameters.put("gameVersion", filterGame);
@@ -79,6 +106,7 @@ final class ResourceVersions {
                 var response = cached(root, endpoint + parameters + text(request, "curseforgeKey", ""), request,
                     () -> catalog.curseforge(endpoint, parameters, request));
                 stale |= response.stale();
+                refresh |= response.refresh();
                 var payload = object(response.payload());
                 if (!(payload.get("data") instanceof JsonArray files)) throw new IOException("CurseForge 版本列表响应无效");
                 long count = number(object(payload.get("pagination")), "totalCount", -1);
@@ -87,7 +115,10 @@ final class ResourceVersions {
                     String filename = text(entry, "fileName", "");
                     if (!extension(filename, kind) || !entry.has("id") || is(entry.get("isAvailable"), false)
                         || is(entry.get("isServerPack"), true)) continue;
-                    rows.add(curseRow(entry, game, loader, kind, is(request.get("webOnly"), true)));
+                    if (!response.stale()) network.rememberVersion(source, entry.get("id").getAsString(), entry);
+                    var row = curseRow(entry, game, loader, kind, is(request.get("webOnly"), true));
+                    rows.add(row);
+                    if (showDependencies) dependencies.put(text(row, "id", ""), ProjectInstaller.requiredDependencies(entry, true));
                 }
                 cursor += files.size();
                 next = !files.isEmpty() && (count < 0 ? files.size() == 50 : cursor < count) ? cursor : null;
@@ -102,8 +133,21 @@ final class ResourceVersions {
             String requestedLoader = kind.equals("datapacks") ? "datapack" : filterLoader;
             if (!requestedLoader.isEmpty()) parameters.put("loaders", JsonFiles.JSON.toJson(List.of(requestedLoader)));
             String url = CatalogNetwork.url(MODRINTH + "/project/" + project + "/version", parameters);
-            var response = cached(root, url, request, () -> network.json(url, ""));
+            Cached response;
+            if (exact.isEmpty()) {
+                response = cached(root, url, request, () -> network.interactiveModrinth(url, retry));
+            } else {
+                if (!exact.matches("[A-Za-z0-9_-]{1,120}")) throw new IOException("资源版本 ID 无效");
+                var version = network.version(source, exact);
+                if (version == null) version = object(network.interactiveModrinth(MODRINTH + "/version/" + exact, retry));
+                if (!exact.equals(text(version, "id", "")) || !project.equals(text(version, "project_id", "")))
+                    throw new IOException("找不到指定的前置版本");
+                var only = new JsonArray();
+                only.add(version);
+                response = new Cached(only, false);
+            }
             stale = response.stale();
+            refresh = response.refresh();
             if (!(response.payload() instanceof JsonArray versions)) throw new IOException("Modrinth 版本列表响应无效");
             for (var item : versions) {
                 var version = object(item);
@@ -119,6 +163,7 @@ final class ResourceVersions {
                 row.addProperty("compatible", compatible(kind, game, loader, games, loaders)
                     && (!kind.equals("mods") || !loader.isEmpty()));
                 rows.add(row);
+                if (showDependencies) dependencies.put(text(row, "id", ""), ProjectInstaller.requiredDependencies(version, false));
             }
             rows.sort(newest());
             if (paged) {
@@ -129,8 +174,93 @@ final class ResourceVersions {
                 next = end < rows.size() ? (long) end : null;
                 rows = new ArrayList<>(rows.subList(start, end));
             }
+            if (!stale) {
+                var visibleIds = rows.stream().map(row -> text(row, "id", "")).collect(java.util.stream.Collectors.toSet());
+                for (var item : versions) {
+                    var version = object(item);
+                    String versionId = text(version, "id", "");
+                    if (visibleIds.contains(versionId)) network.rememberVersion(source, versionId, version);
+                }
+            }
         }
-        return response(rows, paged, next, total, stale);
+        if (showDependencies) attachDependencies(rows, dependencies, source, request);
+        var reply = response(rows, paged, next, total, stale);
+        if (paged && refresh) {
+            reply.getAsJsonObject().remove("warning");
+            reply.getAsJsonObject().addProperty("refresh", true);
+        }
+        return reply;
+    }
+
+    private void attachDependencies(List<JsonObject> rows, Map<String, List<ProjectInstaller.Wanted>> dependencies,
+                                    String source, JsonObject request) throws InterruptedException {
+        String cacheKey = source + "-project";
+        var wantedIds = rows.stream().filter(row -> is(row.get("compatible"), true))
+            .flatMap(row -> dependencies.getOrDefault(text(row, "id", ""), List.of()).stream())
+            .map(ProjectInstaller.Wanted::project)
+            .filter(project -> project.matches(source.equals("curseforge") ? "[0-9]{1,18}" : "[A-Za-z0-9_-]{1,120}"))
+            .distinct().filter(project -> network.version(cacheKey, project) == null).limit(12).toList();
+        if (!wantedIds.isEmpty() && dependencyLookups.tryAcquire()) {
+            var batch = wantedIds.stream().filter(id -> pendingDependencyProjects.add(cacheKey + ":" + id)).toList();
+            if (batch.isEmpty()) dependencyLookups.release();
+            else finishDependencyLookup(source, cacheKey, batch, request);
+        }
+        String nameField = source.equals("curseforge") ? "name" : "title";
+        for (var row : rows) {
+            var required = new JsonArray();
+            for (var wanted : dependencies.getOrDefault(text(row, "id", ""), List.of())) {
+                var info = network.version(cacheKey, wanted.project());
+                var item = new JsonObject();
+                item.addProperty("project_id", wanted.project());
+                item.addProperty("versionId", wanted.version());
+                if (info != null) item.addProperty("name", text(info, nameField, ""));
+                required.add(item);
+            }
+            row.add("requiredDependencies", required);
+        }
+    }
+
+    private void finishDependencyLookup(String source, String cacheKey, List<String> ids, JsonObject request)
+        throws InterruptedException {
+        var worker = Executors.newVirtualThreadPerTaskExecutor();
+        var lookup = worker.submit(() -> {
+            try { loadDependencyProjects(source, cacheKey, ids, request); }
+            finally {
+                ids.forEach(id -> pendingDependencyProjects.remove(cacheKey + ":" + id));
+                dependencyLookups.release();
+            }
+            return null;
+        });
+        worker.shutdown();
+        try { lookup.get(650, TimeUnit.MILLISECONDS); }
+        catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException ignored) {
+            // Declarations remain visible while the full instance check resolves names and files.
+        }
+    }
+
+    private void loadDependencyProjects(String source, String cacheKey, List<String> ids, JsonObject request)
+        throws IOException, InterruptedException {
+        JsonArray projects;
+        if (source.equals("curseforge")) {
+            var numbers = new JsonArray();
+            ids.stream().map(Long::parseLong).forEach(numbers::add);
+            var body = new JsonObject();
+            body.add("modIds", numbers);
+            projects = array(object(catalog.curseforgePost("/mods", body, request)).get("data"));
+        } else {
+            var projectsIds = new JsonArray();
+            ids.forEach(projectsIds::add);
+            String url = CatalogNetwork.url(MODRINTH + "/projects", Map.of("ids", projectsIds.toString()));
+            projects = array(network.interactiveModrinth(url, false));
+        }
+        for (var value : projects) {
+            var project = object(value);
+            var id = project.get("id");
+            String typeField = source.equals("curseforge") ? "classId" : "project_type";
+            if (id != null && id.isJsonPrimitive() && ids.contains(id.getAsString())
+                && project.has(typeField) && !project.get(typeField).isJsonNull())
+                network.rememberVersion(cacheKey, id.getAsString(), project);
+        }
     }
 
     private JsonElement pixelmap(Path root, JsonObject request, String slug, boolean paged) throws IOException, InterruptedException {
@@ -324,9 +454,10 @@ final class ResourceVersions {
         try {
             if (Files.size(file) <= GameDownloads.DOCUMENT_LIMIT) previous = JsonFiles.read(file);
         } catch (IOException | JsonParseException ignored) { /* The source can recreate the cache. */ }
-        if (!previous.isJsonNull() && !is(request.get("force"), true)
-            && Files.getLastModifiedTime(file).toInstant().plus(Duration.ofMinutes(10)).isAfter(Instant.now())) {
-            return new Cached(previous, false);
+        if (!previous.isJsonNull() && !is(request.get("force"), true)) {
+            if (Files.getLastModifiedTime(file).toInstant().plus(Duration.ofMinutes(10)).isAfter(Instant.now()))
+                return new Cached(previous, false);
+            if (is(request.get("preferCached"), true)) return new Cached(previous, true, true);
         }
         try {
             JsonElement fresh = fetch.get();

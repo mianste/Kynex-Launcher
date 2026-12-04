@@ -131,7 +131,13 @@ final class ResourceMigrationTest {
         assertFalse(Files.exists(instance.resolve("installed-projects.json")));
         corrupted.set(false);
         assertEquals(2, installer.install(root, root, request, new MinecraftInstaller.Progress() {}).get("files").getAsInt());
-        assertEquals(0, installer.install(root, root, request, new MinecraftInstaller.Progress() {}).get("files").getAsInt());
+        var skipped = new java.util.ArrayList<Integer>();
+        assertEquals(0, installer.install(root, root, request, new MinecraftInstaller.Progress() {
+            @Override public void update(String stage, int done, int total) {
+                if (stage.startsWith("已安装，跳过")) skipped.add(done);
+            }
+        }).get("files").getAsInt());
+        assertEquals(java.util.List.of(1000, 2000), skipped);
         assertEquals("1", Files.readString(instance.resolve("mods/b.jar")));
     }
 
@@ -140,6 +146,70 @@ final class ResourceMigrationTest {
             {"id":"%s","project_id":"%s","loaders":["fabric"],"game_versions":["1.20.1"],"dependencies":%s,
              "files":[{"filename":"%s.jar","url":"https://cdn.modrinth.com/%s.jar","hashes":{"sha1":"356a192b7913b04c54574d18c28d46e6395428ab"}}]}
             """.formatted(release, project, dependencies, file, file);
+    }
+
+    @Test
+    void reusesListedVersionAndRequiresExplicitInstallationOfThePinnedDependency(@TempDir Path temporary) throws Exception {
+        Path root = temporary.toRealPath();
+        Path instance = Files.createDirectories(root.resolve("instances/test"));
+        Files.writeString(instance.resolve("kxl.json"),
+            "{\"id\":\"test\",\"version\":\"1.20.1\",\"loader\":\"fabric\",\"settings\":{\"isolation\":\"all\"}}");
+        var calls = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var downloads = new java.util.ArrayList<String>();
+        var batchQuery = new java.util.concurrent.atomic.AtomicReference<String>();
+        String main = release("iris", "irisVersion", "iris", """
+            [{"project_id":"sodium","version_id":"pinned","dependency_type":"required"},
+             {"project_id":"optional","dependency_type":"optional"}]
+            """);
+        var network = new CatalogNetwork((url, timeout, limit, image, key) -> {
+            calls.add(url.getPath());
+            return switch (url.getPath()) {
+                case "/v2/project/iris/version" -> bytes("[" + main + "," + release("iris", "noDeps", "irisNew", "[]") + "]");
+                case "/v2/version/pinned" -> bytes(release("sodium", "pinned", "sodium", "[]"));
+                case "/v2/projects" -> {
+                    batchQuery.set(url.getQuery());
+                    yield bytes("[{\"id\":\"sodium\",\"title\":\"Sodium\",\"project_type\":\"mod\"}]");
+                }
+                default -> throw new AssertionError(url);
+            };
+        });
+        var catalog = new ResourceCatalog(network);
+        var versions = new ResourceVersions(network, catalog);
+        var installer = new ProjectInstaller(new GameDownloads(url -> {
+            downloads.add(url.getPath());
+            return new ByteArrayInputStream(bytes("1"));
+        }), network, catalog);
+        var list = versions.list(root, json("""
+            {"id":"test","kind":"mods","project":"iris","paged":true,"withDependencies":true}
+            """)).getAsJsonObject().getAsJsonArray("versions");
+        assertEquals(2, list.size());
+        assertEquals(java.util.List.of("/v2/project/iris/version", "/v2/projects"), calls, list::toString);
+        assertEquals("ids=[\"sodium\"]", batchQuery.get());
+        var initialDependency = list.get(0).getAsJsonObject().getAsJsonArray("requiredDependencies").get(0).getAsJsonObject();
+        assertEquals("Sodium", initialDependency.get("name").getAsString());
+        assertFalse(initialDependency.has("installed"));
+        assertTrue(list.get(1).getAsJsonObject().getAsJsonArray("requiredDependencies").isEmpty());
+        var request = json("""
+            {"id":"test","source":"modrinth","kind":"mods","project":"iris","versionId":"irisVersion","manualDependencies":true}
+            """);
+        var dependency = installer.requirements(root, root, request).getAsJsonArray("dependencies").get(0).getAsJsonObject();
+        assertFalse(dependency.get("installed").getAsBoolean());
+        assertEquals("pinned", dependency.get("versionId").getAsString());
+        assertEquals(3, calls.size());
+        assertThrows(IOException.class, () -> installer.install(root, root, request, new MinecraftInstaller.Progress() {}));
+        assertTrue(downloads.isEmpty());
+        var pinned = versions.list(root,
+            json("{\"id\":\"test\",\"project\":\"sodium\",\"exactVersion\":\"pinned\",\"paged\":true}"));
+        assertEquals("pinned", pinned.getAsJsonObject().getAsJsonArray("versions").get(0).getAsJsonObject().get("id").getAsString());
+        var explicit = request.deepCopy();
+        explicit.addProperty("project", "sodium");
+        explicit.addProperty("versionId", "pinned");
+        installer.install(root, root, explicit, new MinecraftInstaller.Progress() {});
+        assertTrue(installer.requirements(root, root, request).getAsJsonArray("dependencies").get(0)
+            .getAsJsonObject().get("installed").getAsBoolean());
+        installer.install(root, root, request, new MinecraftInstaller.Progress() {});
+        assertEquals(java.util.List.of("/sodium.jar", "/iris.jar"), downloads);
+        assertEquals(3, calls.size());
     }
 
     @Test

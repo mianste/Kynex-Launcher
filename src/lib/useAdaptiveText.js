@@ -29,6 +29,8 @@ function isIgnorableNode(node) {
   return (
     node instanceof Element &&
     (node.classList.contains("kxl-press-wave") ||
+      node.classList.contains("kxl-tap-ring") ||
+      node.classList.contains("kxl-spark") ||
       node.classList.contains("toast-presence"))
   );
 }
@@ -126,7 +128,7 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
       parsedColors.set(color, value);
       return value;
     };
-    const update = () => {
+    const update = (immediate = false) => {
       if (!live || document.hidden) return;
       const box = app.getBoundingClientRect();
       if (!box.width || !box.height) return;
@@ -312,10 +314,10 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
           (rect) =>
             rect.width > 0 &&
             rect.height > 0 &&
-            rect.right >= 0 &&
-            rect.left <= viewportWidth &&
-            rect.bottom >= -240 &&
-            rect.top <= viewportHeight + 600,
+            rect.right > Math.max(0, box.left) &&
+            rect.left < Math.min(viewportWidth, box.right) &&
+            rect.bottom > Math.max(0, box.top) &&
+            rect.top < Math.min(viewportHeight, box.bottom),
         );
         if (!rects.length) continue;
         seen.add(node);
@@ -374,19 +376,25 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
         ) {
           parents.push(parent);
         }
+        let surfaceTransmittance = 1;
         for (let i = parents.length - 1; i >= 0; i -= 1) {
           const color = rgba(style(parents[i]).backgroundColor);
-          if (color[3] > 0) composite(samples, color);
+          if (color[3] > 0) {
+            composite(samples, color);
+            surfaceTransmittance *= 1 - color[3] / 255;
+          }
         }
         const levels = samples.map(luminance).sort((a, b) => a - b);
-        const { decision, mixed } = resolveInkDecision({
+        const { decision, mixed: rawMixed } = resolveInkDecision({
           levels,
           themeInk,
           previous: decisions.get(node),
           isHeading: node.tagName === "H1" || node.tagName === "H2",
-          useHysteresis: Boolean(frame?.videoWidth),
+          useHysteresis: Boolean(frame?.videoWidth) && !immediate,
           now,
         });
+        const surfaceKind = surfaceTransmittance <= 0.32 ? "solid" : "translucent";
+        const mixed = surfaceKind === "solid" ? false : rawMixed;
         decisions.set(node, decision);
         if (decision.pending && !settlingTimer) {
           settlingTimer = window.setTimeout(() => {
@@ -400,9 +408,10 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
           !node.dataset.adaptiveInk ||
           node.dataset.adaptivePolarity !== decision.ink ||
           node.dataset.adaptiveMixed !== mixedFlag ||
+          node.dataset.adaptiveSurface !== surfaceKind ||
           node.style.getPropertyValue("--adaptive-ink") !== ink
         ) {
-          toApply.push([node, ink, decision.ink, mixedFlag]);
+          toApply.push([node, ink, decision.ink, mixedFlag, surfaceKind]);
         }
       }
       // Phase 2: Batch all DOM writes after layout measurements complete.
@@ -410,16 +419,19 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
         delete node.dataset.adaptiveInk;
         delete node.dataset.adaptivePolarity;
         delete node.dataset.adaptiveMixed;
+        delete node.dataset.adaptiveSurface;
         node.style.removeProperty("--adaptive-ink");
         node.style.removeProperty("--adaptive-edge");
         decisions.delete(node);
       }
-      for (const [node, ink, polarity, mixedFlag] of toApply) {
+      for (const [node, ink, polarity, mixedFlag, surfaceKind] of toApply) {
         if (!node.dataset.adaptiveInk) node.dataset.adaptiveInk = "true";
         if (node.dataset.adaptivePolarity !== polarity)
           node.dataset.adaptivePolarity = polarity;
         if (node.dataset.adaptiveMixed !== mixedFlag)
           node.dataset.adaptiveMixed = mixedFlag;
+        if (node.dataset.adaptiveSurface !== surfaceKind)
+          node.dataset.adaptiveSurface = surfaceKind;
         node.style.setProperty("--adaptive-ink", ink);
       }
       for (const node of [...decisions.keys()]) {
@@ -428,6 +440,7 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
           delete node.dataset.adaptiveInk;
           delete node.dataset.adaptivePolarity;
           delete node.dataset.adaptiveMixed;
+          delete node.dataset.adaptiveSurface;
           node.style.removeProperty("--adaptive-ink");
           node.style.removeProperty("--adaptive-edge");
           decisions.delete(node);
@@ -435,7 +448,7 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
       }
     };
     // Compute synchronously so the first painted frame already has the final ink.
-    update();
+    update(true);
     const onImageReady = () => {
       cachedStatic.current = { key: "", pixels: null, width: 240, height: 160 };
       update();
@@ -452,12 +465,16 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
       });
     };
     let frameRequest = 0;
+    let frameImmediate = false;
     let coalesceTimer = 0;
-    const scheduleFrame = () => {
+    const scheduleFrame = (immediate = false) => {
+      if (immediate === true) frameImmediate = true;
       if (frameRequest) return;
       frameRequest = requestAnimationFrame(() => {
+        const immediateRun = frameImmediate;
+        frameImmediate = false;
         frameRequest = 0;
-        update();
+        update(immediateRun);
       });
     };
     const scheduleCoalesced = () => {
@@ -469,7 +486,7 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
     };
     const observer = new MutationObserver((records) => {
       const kind = classifyMutation(records);
-      if (kind === "immediate") update();
+      if (kind === "immediate") update(true);
       else if (kind === "coalesced") scheduleCoalesced();
     });
     observer.observe(app, {
@@ -490,11 +507,7 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
     };
     const onAnimationEnd = (event) => {
       if (isIgnorableNode(event.target)) return;
-      if (
-        event.animationName === "kxl-card-enter" ||
-        event.animationName === "kxl-content-enter"
-      )
-        return;
+      if (event.animationName?.startsWith("kxl-")) return;
       scheduleCoalesced();
     };
     app.addEventListener("kynex-appearance-preview", scheduleSync);
@@ -512,19 +525,22 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
     window.addEventListener("resize", onResize, { passive: true });
     let scrollTimer = 0;
     const onScroll = () => {
+      scheduleFrame(true);
       window.clearTimeout(scrollTimer);
-      scrollTimer = window.setTimeout(scheduleFrame, 80);
+      scrollTimer = window.setTimeout(() => scheduleFrame(true), 60);
     };
+    const onScrollEnd = () => scheduleFrame(true);
     app.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    app.addEventListener("scrollend", scheduleFrame, { passive: true });
+    app.addEventListener("scrollend", onScrollEnd, { capture: true, passive: true });
     const video = activeBackdrop.querySelector(".wallpaper-video");
     const interval = video
       ? window.setInterval(() => {
           if (!video.paused) update();
         }, 1500)
       : 0;
-    video?.addEventListener("loadeddata", scheduleFrame);
-    video?.addEventListener("seeked", scheduleFrame);
+    const onVideoFrame = () => scheduleFrame(false);
+    video?.addEventListener("loadeddata", onVideoFrame);
+    video?.addEventListener("seeked", onVideoFrame);
     return () => {
       live = false;
       image?.removeEventListener("load", onImageReady);
@@ -532,8 +548,8 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
       window.clearTimeout(settlingTimer);
       window.clearTimeout(coalesceTimer);
       if (interval) window.clearInterval(interval);
-      video?.removeEventListener("loadeddata", scheduleFrame);
-      video?.removeEventListener("seeked", scheduleFrame);
+      video?.removeEventListener("loadeddata", onVideoFrame);
+      video?.removeEventListener("seeked", onVideoFrame);
       if (frameRequest) cancelAnimationFrame(frameRequest);
       window.clearTimeout(scrollTimer);
       observer.disconnect();
@@ -543,7 +559,7 @@ export function useAdaptiveText(root, wallpaper, opacity, page, theme) {
       app.removeEventListener("animationend", onAnimationEnd);
       window.removeEventListener("resize", onResize);
       app.removeEventListener("scroll", onScroll, true);
-      app.removeEventListener("scrollend", scheduleFrame);
+      app.removeEventListener("scrollend", onScrollEnd, true);
     };
   }, [root, wallpaper, opacity, page, theme]);
 }

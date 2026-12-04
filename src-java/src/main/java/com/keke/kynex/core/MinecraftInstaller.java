@@ -38,6 +38,7 @@ final class MinecraftInstaller {
     interface Progress {
         default boolean stopped() { return false; }
         default void update(String stage, int done, int total) {}
+        default void update(String stage, int done, int total, String detail) { update(stage, done, total); }
         default void publish(Path staging, Path destination) throws IOException {
             check(this::stopped);
             Files.move(staging, destination, StandardCopyOption.ATOMIC_MOVE);

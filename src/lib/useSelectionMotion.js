@@ -12,8 +12,8 @@ export function useSelectionMotion(root, selector = "button.on") {
       const box = selected.getBoundingClientRect(),
         parent = node.getBoundingClientRect();
       for (const [name, value] of Object.entries({
-        x: box.x - parent.x,
-        y: box.y - parent.y,
+        x: box.x - parent.x + node.scrollLeft,
+        y: box.y - parent.y + node.scrollTop,
         width: box.width,
         height: box.height,
       }))

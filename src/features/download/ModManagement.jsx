@@ -6,7 +6,7 @@ import { useModUpdateState } from "../../lib/modUpdateState";
 import { Button, Chip, OptionSelect, Modal, Badge } from "../../components/ui";
 import { localizeProject } from "./modLocalization";
 import { ResourceGallery } from "./ResourceGallery";
-import { versionCatalog, versionQuery } from "./versionCatalog";
+import { preferredVersion, requirementsCatalog, requirementsQuery, versionCatalog, versionQuery } from "./versionCatalog";
 import "./resourceVersions.css";
 export function ResourceVersionPicker({
   project,
@@ -15,6 +15,12 @@ export function ResourceVersionPicker({
   label = "模组",
   gameFilter = "",
   loaderFilter = "",
+  exactVersion,
+  snapshot,
+  world,
+  parentName,
+  openDependency,
+  chooseWorld,
   targetControls,
   close,
   install,
@@ -39,13 +45,14 @@ export function ResourceVersionPicker({
     loader: loaderFilter,
     directoryId: s.directoryId,
     curseforgeKey: s.settings.curseforgeKey,
+    exactVersion,
   });
   const seed = knownUnavailable ? undefined : versionCatalog.peek(query);
   const versionGroup = useId();
-  const [rows, R] = useState(seed?.versions ?? []);
-  const [selected, S] = useState(() => preferredVersion(seed?.versions ?? []));
-  const [nextOffset, Next] = useState(seed?.nextOffset ?? null);
-  const [busy, B] = useState(!seed && !knownUnavailable);
+  const [rows, R] = useState(snapshot?.rows ?? seed?.versions ?? []);
+  const [selected, S] = useState(() => snapshot?.selected ?? preferredVersion(seed?.versions ?? []));
+  const [nextOffset, Next] = useState(snapshot ? snapshot.nextOffset : seed?.nextOffset ?? null);
+  const [busy, B] = useState(!snapshot && !seed && !knownUnavailable);
   const [moreBusy, MoreBusy] = useState(false);
   const [saving, Saving] = useState(false);
   const [saveError, SaveError] = useState("");
@@ -74,58 +81,44 @@ export function ResourceVersionPicker({
     targetGame &&
     !!chosen?.gameVersions?.length &&
     !chosen.gameVersions.includes(targetGame);
-  const [requirements, Requirements] = useState({
-    dependencies: [],
-    notes: [],
-  });
-  const [requirementBusy, RequirementBusy] = useState(false);
-  const [requirementError, RequirementError] = useState("");
+  const [requirementResult, Requirements] = useState();
   const [requirementRevision, RetryRequirements] = useState(0);
+  const [installing, Installing] = useState(false);
+  const [installError, InstallError] = useState("");
+  const checkRequirements = desktop && !!chosen && chosen.compatible !== false &&
+    !chosen.webOnly && !!id && kind !== "modpacks" && !map;
+  const requirementQuery = checkRequirements ? requirementsQuery(query, chosen.id, world) : undefined;
+  const refreshRequirements = !!snapshot || requirementRevision > 0;
+  const requirementKey = requirementQuery ? JSON.stringify([requirementQuery, requirementRevision]) : "";
+  const currentRequirements = requirementKey && requirementResult?.key === requirementKey ? requirementResult : undefined;
+  const prepared = requirementQuery && !refreshRequirements ? requirementsCatalog.peek(requirementQuery) : undefined;
+  const checkedRequirements = currentRequirements?.value ?? prepared;
+  const declared = checkRequirements ? chosen.requiredDependencies ?? [] : [];
+  const dependencies = checkedRequirements?.dependencies ?? declared;
+  const notes = checkedRequirements?.notes ?? [];
+  const requirementBusy = !!requirementKey && !checkedRequirements && !currentRequirements;
+  const requirementError = currentRequirements?.error || "";
+  const missing = (checkedRequirements?.dependencies ?? []).filter((dependency) => !dependency.installed);
+  const needsDependencyWorld = kind === "datapacks" && !world && missing.some((dependency) => dependency.kind === "datapacks");
+  const capture = () => ({ rows, selected, nextOffset });
+  const showDependency = (dependency) => {
+    if (needsDependencyWorld) chooseWorld(capture());
+    else if (!openDependency(dependency, capture())) InstallError("此资源的前置相互依赖，无法继续安装。");
+  };
   useEffect(() => {
+    if (!requirementKey) return;
     let live = true;
-    Requirements({ dependencies: [], notes: [] });
-    RequirementError("");
-    RequirementBusy(false);
-    if (
-      !chosen ||
-      chosen.compatible === false ||
-      !id ||
-      kind === "modpacks" ||
-      map
-    )
-      return;
-    RequirementBusy(true);
-    void api("resource_requirements", {
-      id,
-      kind,
-      project: project.project_id,
-      source: project.source,
-      versionId: chosen.id,
-      curseforgeKey: s.settings.curseforgeKey,
-    })
+    void requirementsCatalog.get(requirementQuery, refreshRequirements)
       .then((v) => {
-        if (live) Requirements(v);
+        if (live) Requirements({ key: requirementKey, value: v });
       })
       .catch((e) => {
-        if (live) RequirementError(String(e));
-      })
-      .finally(() => {
-        if (live) RequirementBusy(false);
+        if (live) Requirements({ key: requirementKey, error: String(e) });
       });
     return () => {
       live = false;
     };
-  }, [
-    id,
-    kind,
-    map,
-    chosen?.id,
-    chosen?.compatible,
-    project.project_id,
-    project.source,
-    s.settings.curseforgeKey,
-    requirementRevision,
-  ]);
+  }, [requirementKey, refreshRequirements]);
   async function loadPage(offset, token = generation.current, force = false) {
     if (offset === 0) B(force || !versionCatalog.peek(query));
     else MoreBusy(true);
@@ -146,8 +139,20 @@ export function ResourceVersionPicker({
         ManualDownload(reply.manualDownload);
         Schematic(reply.schematic);
       }
-      if (offset === 0) S(preferredVersion(values));
+      if (offset === 0) S((current) => values.some((v) => v.id === current) ? current : preferredVersion(values));
       else S((current) => current || preferredVersion(values));
+      if (reply.refresh) {
+        void versionCatalog.get({ ...query, offset }, true).then((fresh) => {
+          if (token !== generation.current) return;
+          if (fresh.warning) Warning(fresh.warning);
+          if (offset === 0 && !values.length && fresh.versions.length) {
+            R(fresh.versions);
+            S(preferredVersion(fresh.versions));
+            Next(fresh.nextOffset ?? null);
+          }
+          // Preserve versions and selection while this dialog is open. The refreshed list is cached for the next opening.
+        }).catch(() => {});
+      }
     } catch (e) {
       if (token === generation.current) E(String(e));
     } finally {
@@ -159,6 +164,7 @@ export function ResourceVersionPicker({
   }
   useEffect(() => {
     const token = ++generation.current;
+    if (snapshot) return () => { generation.current++; };
     const cached = knownUnavailable ? undefined : versionCatalog.peek(query);
     R(cached?.versions ?? []);
     S(preferredVersion(cached?.versions ?? []));
@@ -186,6 +192,7 @@ export function ResourceVersionPicker({
     project.source,
     gameFilter,
     loaderFilter,
+    exactVersion,
     s.settings.curseforgeKey,
     s.directoryId,
   ]);
@@ -239,7 +246,7 @@ export function ResourceVersionPicker({
   }
   const requirementContent = (
     <>
-      {requirementBusy && <p role="status">正在检查此版本的前置资源…</p>}
+      {requirementBusy && !dependencies.length && <p role="status">正在检查此版本的前置资源…</p>}
       {requirementError && (
         <div className="notice error">
           前置检查失败：{requirementError}
@@ -248,25 +255,28 @@ export function ResourceVersionPicker({
           </Button>
         </div>
       )}
-      {!!requirements.dependencies.length && (
-        <div className="field">
+      {!!dependencies.length && (
+        <div className="field resource-dependency-list">
           <b>此版本的必需前置</b>
-          {requirements.dependencies.map((d, index) => (
-            <p key={index}>
-              {d.name} ·{" "}
-              {{
-                mods: "模组",
-                resourcepacks: "资源包",
-                shaderpacks: "光影",
-                datapacks: "数据包",
-              }[d.kind] || "资源"}{" "}
-              · {d.installed ? "已安装匹配版本" : "将同时安装"}
-            </p>
+          {dependencies.map((d, index) => (
+            <div className="spread resource-dependency" key={`${d.project_id}:${d.versionId || index}`}>
+              <span>
+                {d.name || `前置项目 ${d.project_id || d.versionId || ""}`}
+                {d.kind && ` · ${{
+                  mods: "模组", resourcepacks: "资源包", shaderpacks: "光影", datapacks: "数据包",
+                }[d.kind] || "资源"}`}
+                {" · "}{!checkedRequirements ? (requirementBusy ? "正在核对安装状态" : "安装状态待确认")
+                  : d.installed ? "已安装匹配版本" : "未安装"}
+              </span>
+              {checkedRequirements && <Button disabled={installing} onClick={() => showDependency(d)}>
+                下载 {d.name}
+              </Button>}
+            </div>
           ))}
         </div>
       )}
-      {visualList && !!requirements.notes.length && <h4>使用提示</h4>}
-      {requirements.notes.map((note, index) => (
+      {visualList && !!notes.length && <h4>使用提示</h4>}
+      {notes.map((note, index) => (
         <p className="notice" key={index}>
           {note}
         </p>
@@ -290,7 +300,9 @@ export function ResourceVersionPicker({
   return (
     <Modal
       title={
-        visualResource
+        parentName
+          ? `下载前置 ${localizeProject(project).name}`
+          : visualResource
           ? `选择${kind === "shaderpacks" ? "光影" : "材质包"}版本`
           : `选择 ${localizeProject(project).name} 的版本`
       }
@@ -300,10 +312,11 @@ export function ResourceVersionPicker({
           : ""
       }
       onClose={close}
+      closeDisabled={installing}
       footer={
         <>
-          <Button disabled={saving} onClick={close}>
-            取消
+          <Button disabled={saving || installing} onClick={close}>
+            {parentName ? `返回 ${parentName}` : "取消"}
           </Button>
           {originalPage && (
             <Button onClick={() => guarded(() => external(originalPage))}>
@@ -334,23 +347,40 @@ export function ResourceVersionPicker({
             <>
               <Button
                 busy={saving}
-                disabled={busy || !chosen}
+                disabled={busy || installing || !canDownload}
                 onClick={() => void saveSelected()}
               >
                 另存为
               </Button>
               <Button
                 primary
+                busy={installing}
                 disabled={
                   busy ||
                   saving ||
-                  !chosen ||
+                  installing ||
+                  !canDownload ||
                   chosen.compatible === false ||
+                  requirementBusy ||
+                  !!requirementError ||
                   (kind !== "modpacks" && !id)
                 }
-                onClick={() => install(selected)}
+                onClick={async () => {
+                  if (missing.length) {
+                    showDependency(missing[0]);
+                    return;
+                  }
+                  Installing(true);
+                  InstallError("");
+                  try { await install(selected); }
+                  catch (error) { InstallError(String(error).replace(/^Error: /, "")); }
+                  finally { Installing(false); }
+                }}
               >
-                {kind === "datapacks" ? "下一步：选择存档" : "安装此版本"}
+                {requirementBusy ? "正在检查前置…"
+                  : needsDependencyWorld || (kind === "datapacks" && !world && !missing.length)
+                  ? "下一步：选择存档"
+                  : missing.length ? `前往下载 ${missing[0].name}` : "安装此版本"}
               </Button>
             </>
           )}
@@ -358,6 +388,8 @@ export function ResourceVersionPicker({
       }
     >
       {targetControls}
+      {world && <p>目标存档 {world}</p>}
+      {installError && <p className="notice error" role="alert">{installError}</p>}
       {warning && (
         <p className="notice" role="status">
           {warning}
@@ -387,7 +419,7 @@ export function ResourceVersionPicker({
             </p>
           </div>
           <div
-            className={`resource-version-columns${map && !chosen ? " map-version-empty" : ""}${hasGallery ? "" : " without-gallery"}`}
+            className={`resource-version-columns resource-version-enter${map && !chosen ? " map-version-empty" : ""}${hasGallery ? "" : " without-gallery"}`}
           >
             <section
               className="resource-version-catalogue"
@@ -539,8 +571,7 @@ export function ResourceVersionPicker({
           </div>
         </div>
       ) : (
-        <>
-          {" "}
+        <div className="resource-version-simple resource-version-enter">
           <p>请选择要安装的版本。</p>
           {(gameFilter || loaderFilter) && (
             <p className="muted">
@@ -622,16 +653,9 @@ export function ResourceVersionPicker({
             </Button>
           )}
           {requirementContent}
-        </>
+        </div>
       )}
     </Modal>
-  );
-}
-function preferredVersion(rows) {
-  return (
-    rows.find((version) => version.compatible !== false)?.id ||
-    rows[0]?.id ||
-    ""
   );
 }
 export function DataPackWorldPicker({
@@ -640,6 +664,7 @@ export function DataPackWorldPicker({
   targetName,
   close,
   install,
+  confirmLabel = "安装到所选存档",
 }) {
   const [worlds, Worlds] = useState([]);
   const [world, World] = useState("");
@@ -704,6 +729,7 @@ export function DataPackWorldPicker({
     <Modal
       title={`安装 ${localizeProject(project).name}`}
       onClose={dismiss}
+      closeDisabled={installing}
       footer={
         <>
           <Button disabled={installing} onClick={dismiss}>
@@ -715,7 +741,7 @@ export function DataPackWorldPicker({
             disabled={!world || busy || !!error}
             onClick={() => void installSelected()}
           >
-            安装到所选存档
+            {confirmLabel}
           </Button>
         </>
       }

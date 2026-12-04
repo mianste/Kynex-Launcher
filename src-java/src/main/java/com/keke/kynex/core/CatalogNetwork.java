@@ -1,6 +1,7 @@
 package com.keke.kynex.core;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import java.io.IOException;
 import java.net.SocketException;
@@ -24,14 +25,58 @@ final class CatalogNetwork {
         "cdn.modrinth.com", "media.forgecdn.net", "mediafilez.forgecdn.net", "edge.forgecdn.net",
         "oss.pixelmap.cc", "images.weserv.nl", "wsrv.nl", "mod.mcimirror.top");
     private final Transfer transfer;
+    private final boolean platformFallback;
+    private final Map<String, VersionData> versions = new java.util.LinkedHashMap<>();
+    private record VersionData(JsonObject value, long expires) {}
 
     @FunctionalInterface
     interface Transfer {
         byte[] fetch(URI uri, int timeout, int limit, boolean image, String key) throws IOException;
     }
 
-    CatalogNetwork() { this(CatalogNetwork::receivePublic); }
-    CatalogNetwork(Transfer transfer) { this.transfer = transfer; }
+    CatalogNetwork() { this.transfer = CatalogNetwork::receive; this.platformFallback = true; }
+    CatalogNetwork(Transfer transfer) { this.transfer = transfer; this.platformFallback = false; }
+
+    synchronized void rememberVersion(String source, String id, JsonObject value) {
+        if (id.isEmpty()) return;
+        String key = source + ":" + id;
+        versions.remove(key);
+        versions.put(key, new VersionData(value, System.nanoTime() + java.time.Duration.ofMinutes(10).toNanos()));
+        while (versions.size() > 256) versions.remove(versions.keySet().iterator().next());
+    }
+
+    synchronized JsonObject version(String source, String id) {
+        var cached = versions.get(source + ":" + id);
+        return cached != null && cached.expires() > System.nanoTime() ? cached.value() : null;
+    }
+
+    JsonElement interactiveModrinth(String url, boolean retry) throws IOException, InterruptedException {
+        int timeout = retry ? SEARCH_RETRY_TIMEOUT : SEARCH_TIMEOUT;
+        if (!platformFallback || !System.getProperty("os.name", "").startsWith("Windows")) return json(url, "", timeout);
+        URI address = uri(url, API_HOSTS);
+        int limit = (int) GameDownloads.DOCUMENT_LIMIT;
+        var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+        var completion = new java.util.concurrent.ExecutorCompletionService<JsonElement>(pool);
+        try {
+            completion.submit(() -> parse(transfer.fetch(address, timeout, limit, false, "")));
+            completion.submit(() -> {
+                Thread.sleep(350);
+                return parse(WindowsHttps.read(address, timeout, limit));
+            });
+            IOException error = new IOException("获取 Modrinth 数据超时，请重试");
+            long deadline = System.nanoTime() + java.time.Duration.ofMillis(timeout + 1000).toNanos();
+            for (int i = 0; i < 2; i++) {
+                var done = completion.poll(Math.max(0, deadline - System.nanoTime()), java.util.concurrent.TimeUnit.NANOSECONDS);
+                if (done == null) break;
+                try { return done.get(); }
+                catch (java.util.concurrent.ExecutionException failed) {
+                    if (failed.getCause() instanceof GameDownloads.HttpError http && http.status < 500) throw http;
+                    if (failed.getCause() instanceof IOException io) error.addSuppressed(io);
+                }
+            }
+            throw error;
+        } finally { pool.shutdownNow(); }
+    }
 
     JsonElement json(String url, String key) throws IOException {
         return json(url, key, REQUEST_TIMEOUT);
@@ -46,17 +91,28 @@ final class CatalogNetwork {
             URI address = uri(url, API_HOSTS);
             byte[] content;
             try {
-                content = transfer.fetch(address, timeout, (int) GameDownloads.DOCUMENT_LIMIT, false, key);
+                content = fetch(address, timeout, key);
             } catch (SocketException | SocketTimeoutException temporary) {
                 if (timeout != REQUEST_TIMEOUT) throw temporary;
-                content = transfer.fetch(address, timeout, (int) GameDownloads.DOCUMENT_LIMIT, false, key);
+                content = fetch(address, timeout, key);
             }
-            JsonElement parsed = JsonFiles.JSON.fromJson(new String(content, StandardCharsets.UTF_8), JsonElement.class);
-            if (parsed == null || parsed.isJsonNull()) throw new IOException("资源平台返回空数据");
-            return parsed;
+            return parse(content);
         } catch (JsonParseException invalid) {
             throw new IOException("资源平台返回无效的数据", invalid);
         }
+    }
+
+    private byte[] fetch(URI address, int timeout, String key) throws IOException {
+        int limit = (int) GameDownloads.DOCUMENT_LIMIT;
+        return platformFallback ? receivePublic(address, timeout, limit, false, key) : transfer.fetch(address, timeout, limit, false, key);
+    }
+
+    private static JsonElement parse(byte[] content) throws IOException {
+        try {
+            JsonElement parsed = JsonFiles.JSON.fromJson(new String(content, StandardCharsets.UTF_8), JsonElement.class);
+            if (parsed == null || parsed.isJsonNull()) throw new IOException("资源平台返回空数据");
+            return parsed;
+        } catch (JsonParseException invalid) { throw new IOException("资源平台返回无效的数据", invalid); }
     }
 
     JsonElement post(String url, String key, JsonElement body) throws IOException {
@@ -89,7 +145,10 @@ final class CatalogNetwork {
     }
 
     byte[] image(String url, boolean quick) throws IOException {
-        return transfer.fetch(imageAddress(url), quick ? 2400 : 8000, 2 * 1024 * 1024, true, "");
+        URI address = imageAddress(url);
+        int timeout = quick ? 2400 : 8000;
+        int limit = 2 * 1024 * 1024;
+        return platformFallback ? receivePublic(address, timeout, limit, true, "") : transfer.fetch(address, timeout, limit, true, "");
     }
 
     static URI imageAddress(String url) throws IOException { return uri(url, IMAGE_HOSTS); }

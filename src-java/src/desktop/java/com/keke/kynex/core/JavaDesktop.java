@@ -143,6 +143,8 @@ public final class JavaDesktop {
         var display = new Display();
         try (var frontend = new DesktopFrontend(frontendRoot, hotfix); var requests = Executors.newSingleThreadExecutor();
              var catalogRequests = Executors.newFixedThreadPool(4);
+             var versionRequests = Executors.newFixedThreadPool(4);
+             var dependencyRequests = Executors.newFixedThreadPool(4);
              var searchRequests = Executors.newFixedThreadPool(6);
              var packInspections = Executors.newFixedThreadPool(2);
              var iconRequests = Executors.newFixedThreadPool(8); var serviceRequests = Executors.newVirtualThreadPerTaskExecutor();
@@ -360,10 +362,12 @@ public final class JavaDesktop {
                     } else {
                         var queue = !"dispatch".equals(command) ? requests : switch (action) {
                             case "search", "map_search" -> searchRequests;
+                            case "project_versions" -> versionRequests;
+                            case "resource_requirements" -> dependencyRequests;
                             case "inspect_pack" -> packInspections;
-                            case "manifest", "loaders", "project_versions", "news", "mirror_benchmark",
+                            case "manifest", "loaders", "news", "mirror_benchmark",
                                 "microsoft_start", "microsoft_poll", "auth_server", "external_login", "sync_appearance", "skin_import",
-                                "resource_requirements", "pixelmap_schematics", "schematic_preview", "schematic_catalog_preview",
+                                "pixelmap_schematics", "schematic_preview", "schematic_catalog_preview",
                                 "schematic_appearance", "java", "check_update", "hotfix_check", "hotfix_install", "check_mod_updates" ->
                                 catalogRequests;
                             case "icon", "wallpaper_engine_scan", "warm_loader_catalogs", "skin_texture", "resource_artwork", "map_world_covers",

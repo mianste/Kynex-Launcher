@@ -1,4 +1,5 @@
 import { pressWave } from "../../lib/motionFeedback";
+import { useSelectionMotion } from "../../lib/useSelectionMotion";
 import { ChoiceSelect } from "./ChoiceSelect";
 export { ChoiceSelect } from "./ChoiceSelect";
 import { useEffect, useContext, useRef, useId, useState } from "react";
@@ -158,8 +159,11 @@ export function Card({ children, className = "" }) {
   return <div className={`card ${className}`}>{children}</div>;
 }
 export function Tabs({ items, value, onChange }) {
+  const root = useRef(null);
+  useSelectionMotion(root, 'button[aria-selected="true"]');
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs motion-tabs" role="tablist" ref={root}>
+      <span className="kxl-tab-pill" aria-hidden="true" />
       {items.map((t) => (
         <button
           key={t}
@@ -229,6 +233,7 @@ export function Modal({
   className = "",
   onClose,
   hideCloseButton = false,
+  closeDisabled = false,
 }) {
   const hide = useStore((s) => s.hide);
   const exiting = useContext(MotionExitContext);
@@ -236,7 +241,7 @@ export function Modal({
   const exitTimer = useRef(0);
   const rawClose = onClose ?? hide;
   const close = () => {
-    if (exiting || selfExiting) return;
+    if (exiting || selfExiting || closeDisabled) return;
     if (!onClose) {
       rawClose();
       return;
@@ -316,7 +321,7 @@ export function Modal({
         <header>
           <h2 id={id}>{title}</h2>
           {!hideCloseButton && (
-            <button aria-label="关闭弹窗" onClick={close}>
+            <button aria-label="关闭弹窗" disabled={closeDisabled} onClick={close}>
               <X size={18} />
             </button>
           )}

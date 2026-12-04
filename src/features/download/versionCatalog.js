@@ -4,6 +4,29 @@ export const versionCatalog = new CatalogCache(async (query) => {
   const reply = await api("project_versions", query);
   return Array.isArray(reply) ? { versions: reply } : reply;
 });
+export const requirementsCatalog = new CatalogCache(
+  (query) => api("resource_requirements", query),
+  Date.now,
+  5_000,
+);
+
+export function preferredVersion(rows) {
+  return rows.find((version) => version.compatible !== false)?.id || rows[0]?.id || "";
+}
+
+export function requirementsQuery(query, versionId, world) {
+  return {
+    id: query.id,
+    directoryId: query.directoryId,
+    kind: query.kind,
+    project: query.project,
+    source: query.source,
+    curseforgeKey: query.curseforgeKey,
+    versionId,
+    world,
+  };
+}
+
 export function versionQuery(project, params) {
   return {
     ...params,
@@ -15,6 +38,8 @@ export function versionQuery(project, params) {
         project.download_state === "closed") ||
       undefined,
     paged: true,
+    withDependencies: true,
+    preferCached: true,
     offset: 0,
   };
 }

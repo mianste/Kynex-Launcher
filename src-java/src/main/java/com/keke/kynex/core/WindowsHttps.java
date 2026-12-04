@@ -1,13 +1,75 @@
 package com.keke.kynex.core;
 
 import java.io.IOException;
+import java.io.FilterInputStream;
+import java.io.InputStream;
+import java.net.SocketException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
 
 /** Uses Windows' TLS settings for known public URLs when the Java connection fails. */
 final class WindowsHttps {
     private WindowsHttps() {}
+
+    /** Stream public files without buffering the entire archive in memory. */
+    static InputStream open(URI url, long limit, BooleanSupplier stopped) throws IOException {
+        String systemRoot = System.getenv("SystemRoot");
+        if (systemRoot == null || !System.getProperty("os.name", "").startsWith("Windows"))
+            throw new SocketException("Windows 下载通道不可用");
+        Path client = Path.of(systemRoot, "System32", "curl.exe");
+        if (!Files.isRegularFile(client)) throw new SocketException("Windows 下载通道不可用");
+        // Do not follow redirects here: the Java fallback validates every redirect host.
+        Process process;
+        try {
+            process = new ProcessBuilder(client.toString(), "--disable", "--silent", "--fail", "--proto", "=https",
+            "--location", "--max-redirs", "0", "--user-agent", "Kynex Launcher",
+            "--connect-timeout", "7", "--max-time", "600", "--speed-limit", "1024", "--speed-time", "10",
+            "--max-filesize", Long.toString(limit), "--", url.toASCIIString())
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        } catch (IOException unavailable) {
+            var failure = new SocketException("Windows 下载通道不可用");
+            failure.initCause(unavailable);
+            throw failure;
+        }
+        var watcher = Thread.ofVirtual().start(() -> {
+            try {
+                while (process.isAlive()) {
+                    if (stopped.getAsBoolean()) { process.destroyForcibly(); return; }
+                    Thread.sleep(100);
+                }
+            } catch (InterruptedException closed) { Thread.currentThread().interrupt(); }
+        });
+        return new FilterInputStream(process.getInputStream()) {
+            private boolean ended;
+            @Override public int read() throws IOException {
+                byte[] one = new byte[1];
+                return read(one, 0, 1) < 0 ? -1 : one[0] & 255;
+            }
+            @Override public int read(byte[] bytes, int offset, int length) throws IOException {
+                GameDownloads.check(stopped);
+                int count = super.read(bytes, offset, length);
+                if (count < 0 && !ended) {
+                    ended = true;
+                    try {
+                        int status = process.waitFor();
+                        GameDownloads.check(stopped);
+                        if (status != 0) throw new SocketException("Windows 下载连接失败（" + status + "），切换下载通道");
+                    } catch (InterruptedException cancelled) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("下载已取消", cancelled);
+                    }
+                }
+                return count;
+            }
+            @Override public void close() throws IOException {
+                if (process.isAlive()) process.destroyForcibly();
+                watcher.interrupt();
+                super.close();
+            }
+        };
+    }
 
     static byte[] read(URI url, int timeoutMillis, int limit) throws IOException {
         String systemRoot = System.getenv("SystemRoot");
