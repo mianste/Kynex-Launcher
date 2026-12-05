@@ -33,6 +33,11 @@ try {
         if (command !== "dispatch") return 1;
         const { action, payload } = args;
         if (action === "check_update") return { status: "current" };
+        if (action === "manifest") return [{ id: "1.21.1", type: "release", releaseTime: "2024-08-08T00:00:00Z" }];
+        if (action === "install") {
+          window.gameInstallPayload = payload;
+          return {};
+        }
         if (action === "list_instances") return [{
           id: "fixture", name: "测试实例", game: "java", version: "1.21.1",
           loader: "fabric", path: "C:/fixture",
@@ -131,6 +136,15 @@ try {
     };
   }, { png, landscape, build });
   await page.goto(origin + "/?nosplash=1#discover");
+  const filters = page.locator(".download-layout > aside");
+  await filters.getByRole("heading", { name: "版本类型", exact: true }).waitFor();
+  assert.equal(await filters.getByText("目标实例", { exact: true }).count(), 0);
+  assert.equal(await filters.getByRole("combobox", { name: "资源安装目标" }).count(), 0);
+  await page.locator(".version-row").filter({ hasText: "1.21.1" }).getByRole("button", { name: "安装", exact: true }).click();
+  const gameInstaller = page.getByRole("dialog", { name: "安装 Minecraft 1.21.1", exact: true });
+  await gameInstaller.getByRole("button", { name: "仅安装原版", exact: true }).click();
+  await page.waitForFunction(() => window.gameInstallPayload?.version === "1.21.1");
+  assert.equal(await page.evaluate(() => window.gameInstallPayload.loader), "vanilla");
   await page.getByRole("button", { name: "整合包", exact: true }).click();
   for (const title of ["COBBLEVERSE", "Sodium Plus"]) {
     await page.getByRole("img", { name: title + " 图标" }).locator("img.loaded").waitFor();
@@ -140,6 +154,8 @@ try {
   const firstShader = page.getByRole("heading", { name: "modrinth shader 1" });
   const lateShader = page.getByRole("heading", { name: "curseforge shader 1" });
   await shaderTab.click();
+  await filters.getByRole("heading", { name: "目标实例", exact: true }).waitFor();
+  assert.ok(await filters.getByRole("combobox", { name: "资源安装目标" }).isVisible());
   await page.waitForFunction(() => typeof window.finishSlowSource === "function");
   await firstShader.waitFor();
   assert.ok(await page.getByRole("img", { name: "modrinth shader 1 图标" }).locator("img.loaded").isVisible());

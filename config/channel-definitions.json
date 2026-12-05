@@ -1,12 +1,12 @@
 {
   "stable": {
-    "version": "2.3.10",
-    "displayVersion": "v2.3.10",
-    "label": "正式版 v2.3.10",
+    "version": "2.3.11",
+    "displayVersion": "v2.3.11",
+    "label": "正式版 v2.3.11",
     "productName": "Kynex Launcher Source",
     "identifier": "com.keke.kynex.source",
     "mainBinaryName": "Kynex Launcher Source",
-    "releaseTag": "v2.3.10"
+    "releaseTag": "v2.3.11"
   },
   "beta": {
     "version": "1.3.0-beta.1.3.0",

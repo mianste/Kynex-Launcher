@@ -636,7 +636,7 @@ export function Download() {
               <Badge tone="warn">资源：CurseForge</Badge>
             </>
           )}
-          {kind !== "整合包" && (
+          {kind !== "游戏本体" && kind !== "整合包" && (
             <>
               <h4>目标实例</h4>
               <InstanceSelect

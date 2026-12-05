@@ -1,3 +1,9 @@
+# v2.3.11
+
+- 更新了新功能，修复了bug。开窗吹了会儿风，脑袋清爽多了
+
+[下载 v2.3.11](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.3.11)
+
 # v2.3.10
 
 - 更新了新功能，修复了bug。伸了个懒腰，困意散了
