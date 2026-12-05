@@ -1,4 +1,3 @@
-/** Lifecycle and cancellable image loading reference: Amethyst SkinViewer3D.tsx (MIT). See docs/SKIN-REFERENCE.md. */
 import {
   useEffect,
   useRef,

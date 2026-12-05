@@ -28,6 +28,9 @@
   padding-bottom: 16px;
   border-bottom: 1px solid var(--line);
 }
+.app .mod-update-manager[data-applying] :is(.mod-update-toolbar, .mod-resource-list) button:disabled {
+  opacity: 1;
+}
 .mod-update-note,
 .mod-update-summary {
   margin: 12px 0;

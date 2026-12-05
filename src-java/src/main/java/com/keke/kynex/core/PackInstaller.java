@@ -617,13 +617,21 @@ final class PackInstaller {
     }
 
     private static String icon(ZipFile zip, Pack pack) throws IOException {
-        for (String name : List.of(pack.base() + "icon.png", pack.base() + "pack.png", pack.content() + "icon.png")) {
-            var entry = zip.getEntry(name);
-            if (entry == null || entry.isDirectory() || entry.getSize() > 2 * 1024 * 1024) continue;
+        String embedded = iconAt(zip, pack.base(), List.of("icon.png", "icon.jpg", "icon.jpeg", "icon.webp", "pack.png"));
+        if (!embedded.isEmpty() || pack.content().equals(pack.base())) return embedded;
+        return iconAt(zip, pack.content(), List.of("icon.png", "icon.jpg", "icon.jpeg", "icon.webp"));
+    }
+
+    private static String iconAt(ZipFile zip, String prefix, List<String> filenames) throws IOException {
+        for (String filename : filenames) {
+            var entry = zip.getEntry(prefix + filename);
+            if (entry == null || entry.isDirectory() || entry.getSize() > PackArtwork.LIMIT) continue;
             try (var input = zip.getInputStream(entry)) {
-                byte[] image = input.readNBytes(2 * 1024 * 1024 + 1);
+                byte[] image = input.readNBytes(PackArtwork.LIMIT + 1);
                 String mime = ArtworkCache.mime(image);
-                if (image.length <= 2 * 1024 * 1024 && mime != null) return "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(image);
+                if (image.length <= PackArtwork.LIMIT && mime != null) {
+                    return "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(image);
+                }
             }
         }
         return "";

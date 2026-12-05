@@ -4,7 +4,6 @@ import { Button, Modal, Tabs, Field, Input } from "../../components/ui";
 import { desktop, pickImageFile } from "../../lib/bridge";
 import { decodeSkin, importRemote } from "./skinIO";
 import { SkinSprite } from "./SkinSprite";
-/** XMCL UserSkin's import → modified → save flow, adapted to React and a local wardrobe. */
 export function SkinImport({ initial, onClose, onSave }) {
   const [tab, Tab] = useState("本地文件"),
     [value, Value] = useState(""),

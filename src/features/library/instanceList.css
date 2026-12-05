@@ -1,0 +1,141 @@
+.instance-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.instance-list-group {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--glass);
+}
+
+.instance-list-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.instance-list-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.instance-list-group:not([open]) > summary > svg {
+  transform: rotate(-90deg);
+}
+
+.instance-list-group > summary small,
+.instance-list-open small {
+  color: var(--text2);
+}
+
+.instance-list-group ul {
+  margin: 0;
+  padding: 0 8px 8px;
+  list-style: none;
+}
+
+.instance-list-row,
+.version-option {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.instance-list-row + .instance-list-row {
+  margin-top: 4px;
+}
+
+.instance-list-row:hover,
+.version-option:hover {
+  background: var(--glass);
+}
+
+.instance-list-row[data-current],
+.version-option.on {
+  border-color: var(--accent-mid);
+  background: var(--accent-low);
+}
+
+.instance-list-open,
+.version-option-select {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: inherit;
+  text-align: left;
+}
+
+.instance-list-open > span:first-of-type,
+.version-option-select .grow {
+  min-width: 0;
+}
+
+.instance-list-open b,
+.instance-list-open small,
+.version-option-select b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.instance-list-open small {
+  margin-top: 3px;
+  font-size: 11px;
+}
+
+.instance-list-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+}
+
+.instance-list-current {
+  flex: none;
+  margin-left: auto;
+  color: var(--text2);
+  font-size: 11px;
+}
+
+.instance-list-actions {
+  display: flex;
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.instance-list-actions > .btn,
+.version-option > .version-option-settings {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.library-import {
+  margin-left: auto;
+}
+
+.version-option {
+  padding-right: 8px;
+  background: var(--glass);
+}
+
+@media (max-width: 640px) {
+  .instance-list-current {
+    display: none;
+  }
+}

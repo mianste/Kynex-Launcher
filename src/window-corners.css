@@ -1,4 +1,4 @@
-/* PCL-inspired 3-layer borderless window frame:
+/* Three-layer borderless window frame:
    1. .window-shell reserves a transparent outer gutter and casts a soft
       floating shadow along all four edges and rounded corners.
    2. .window-shell > .app owns ONE unified rounded clip + mask with no border

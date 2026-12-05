@@ -283,3 +283,12 @@ XZ for Java 1.12 is distributed under the BSD Zero Clause License.
 https://tukaani.org/xz/java.html
 
 The bundled Eclipse Temurin Java runtime includes its legal notices in runtime/legal.
+
+===== OpenCC.js =====
+
+OpenCC.js 1.4.2 is used for Chinese search normalization. Its JavaScript
+implementation is covered by the MIT license and its dictionary data is
+covered by the Apache License 2.0.
+licenses/opencc-js-LICENSE.txt
+licenses/opencc-js-THIRD-PARTY-LICENSES.md
+

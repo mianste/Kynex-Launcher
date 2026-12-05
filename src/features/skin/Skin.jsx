@@ -1,5 +1,4 @@
 import { ChoiceSelect } from "../../components/ui/ChoiceSelect";
-/** Wardrobe composition references Amethyst SkinHero/WardrobeStrip and XMCL UserSkin (MIT). */
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import {
   Plus,

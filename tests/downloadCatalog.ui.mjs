@@ -22,6 +22,8 @@ try {
     window.isTauri = true;
     window.catalogCalls = [];
     window.shaderCalls = [];
+    window.versionCalls = [];
+    window.modSearches = [];
     let id = 0;
     window.__TAURI_INTERNALS__ = {
       metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
@@ -69,6 +71,39 @@ try {
             downloads: 10, icon_url: landscape,
           }], total: payload.source === "modrinth" ? 31 : 1, pageSize: 30 };
         }
+        if (action === "search" && payload.kind === "mod") {
+          window.modSearches.push(payload);
+          const query = payload.query.toLowerCase();
+          const slug = payload.source === "modrinth" ? "terrafirmacraft" : "tfcraft";
+          const match = query === slug
+            ? { title: "TerraFirmaCraft", slug }
+            : query === "waystones" && payload.source === "curseforge"
+              ? { title: "Waystones", slug: "waystones" }
+              : null;
+          return match ? { hits: [{
+            ...match, project_id: match.slug, project_type: "mod", source: payload.source,
+            downloads: 10, description: "Example mod.",
+          }], total: 1 } : { hits: [], total: 0 };
+        }
+        if (action === "project_versions") {
+          window.versionCalls.push(payload.project);
+          if (payload.project === "modrinth shader 1") {
+            await new Promise((resolve) => { window.finishShaderVersions = resolve; });
+          }
+          return { versions: [{
+            id: "shader-v1", filename: "shader.zip", name: "Shader 1.0", type: "release",
+            gameVersions: ["1.21.1"], compatible: true,
+            requiredDependencies: [{ project_id: "iris", name: "Iris" }],
+          }] };
+        }
+        if (action === "resource_requirements") {
+          await new Promise((resolve) => { window.finishShaderRequirements = resolve; });
+          throw new Error("前置服务暂时不可用");
+        }
+        if (action === "install_project") {
+          window.installPayload = payload;
+          return { files: 1 };
+        }
         if (action === "search") return { hits: [], total: 0 };
         if (action === "icon") return { data: payload.cacheOnly ? "" : "data:image/png;base64," + png };
         if (action === "game_directories") return { items: [], activeId: "default" };
@@ -97,6 +132,28 @@ try {
   assert.equal(await lateShader.count(), 0);
   assert.equal(await page.evaluate(() => window.shaderCalls.filter((call) => call.page === 0).length), 2);
 
+  const firstInstall = firstShader.locator("xpath=ancestor::article").getByRole("button", { name: "安装", exact: true });
+  const picker = page.getByRole("dialog", { name: "选择光影版本", exact: true });
+  await page.waitForFunction(() => typeof window.finishShaderVersions === "function");
+  await firstInstall.click();
+  assert.equal(await picker.count(), 0);
+  assert.equal(await firstInstall.getAttribute("aria-busy"), "true");
+  await page.evaluate(() => window.finishShaderVersions());
+  await picker.getByText("Shader 1.0", { exact: true }).waitFor();
+  assert.equal(await picker.getByText("正在获取版本…", { exact: true }).count(), 0);
+  await page.waitForFunction(() => typeof window.finishShaderRequirements === "function");
+  const installVersion = picker.getByRole("button", { name: "安装此版本", exact: true });
+  assert.ok(await installVersion.isEnabled());
+  await page.evaluate(() => window.finishShaderRequirements());
+  await picker.getByText(/前置检查失败/).waitFor();
+  await installVersion.click();
+  await page.waitForFunction(() => window.installPayload?.versionId === "shader-v1");
+  assert.equal(await page.evaluate(() => window.versionCalls.filter((project) => project === "modrinth shader 1").length), 1);
+  await firstInstall.click();
+  await picker.getByText("Shader 1.0", { exact: true }).waitFor();
+  assert.equal(await picker.getByText("正在获取版本…", { exact: true }).count(), 0);
+  await picker.getByRole("button", { name: "取消", exact: true }).click();
+
   await page.getByRole("button", { name: "下一页", exact: true }).click();
   const secondShader = page.getByRole("heading", { name: "modrinth shader 2" });
   await secondShader.waitFor();
@@ -115,8 +172,54 @@ try {
   await lateShader.waitFor();
   assert.equal(await page.evaluate(() => window.shaderCalls.filter((call) => call.force).length), 2);
 
+  await page.getByRole("button", { name: "模组", exact: true }).click();
+  const modSearch = page.getByPlaceholder("搜索模组，支持中文 / English");
+  await modSearch.fill("群巒傳說");
+  await page.getByRole("heading", { name: "群峦传说", exact: true }).first().waitFor();
+  await page.waitForFunction(() =>
+    window.modSearches.some((call) => call.source === "curseforge" && call.query === "tfcraft") &&
+    window.modSearches.some((call) => call.source === "modrinth" && call.query.toLowerCase() === "terrafirmacraft"),
+  );
+  await modSearch.fill("指路石");
+  await page.getByRole("heading", { name: "传送石碑", exact: true }).waitFor();
+  assert.equal(await page.getByRole("heading", { name: /指路石|Waystones/ }).count(), 0);
+  await modSearch.fill("Waystones");
+  await page.waitForFunction(() => window.modSearches.some((call) => call.query === "Waystones"));
+  await page.getByRole("heading", { name: "传送石碑", exact: true }).waitFor();
+
+  await page.getByRole("button", { name: "地图", exact: true }).click();
+  const mapWarning = page.getByRole("dialog", { name: "地图版权警告" });
+  const mapOverlay = mapWarning.locator("xpath=..");
+  const lockedClose = mapWarning.getByRole("button", { name: /关闭（\d+ 秒）/ });
+  await lockedClose.waitFor();
+  assert.ok(await lockedClose.isDisabled());
+  const lockedAppearance = () => lockedClose.evaluate((button) => {
+    const { animationName, backgroundColor, opacity } = getComputedStyle(button);
+    return { animationName, backgroundColor, opacity, primary: button.classList.contains("primary") };
+  });
+  const initialAppearance = await lockedAppearance();
+  assert.equal(initialAppearance.animationName, "none");
+  assert.equal(initialAppearance.primary, false);
+  assert.ok(Number(initialAppearance.opacity) < 1);
+  await page.keyboard.press("Escape");
+  await mapOverlay.click({ position: { x: 10, y: 250 } });
+  await page.waitForTimeout(750);
+  assert.ok(await mapWarning.isVisible());
+  assert.equal(await mapOverlay.evaluate((overlay) => overlay.classList.contains("is-exiting")), false);
+  assert.deepEqual(await lockedAppearance(), initialAppearance);
+  const unlockedClose = mapWarning.getByRole("button", { name: "关闭", exact: true });
+  await unlockedClose.waitFor();
+  assert.ok(await unlockedClose.isEnabled());
+  assert.ok(await unlockedClose.evaluate((button) => button.classList.contains("primary")));
+  await page.keyboard.press("Escape");
+  await mapWarning.waitFor({ state: "detached" });
+  await page.getByRole("heading", { name: "下载", exact: true }).waitFor();
+
   await page.getByRole("button", { name: "投影", exact: true }).click();
   const warning = page.getByRole("dialog", { name: "投影版权警告" });
+  await warning.getByRole("button", { name: /关闭（\d+ 秒）/ }).waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await warning.locator("xpath=..").evaluate((overlay) => overlay.classList.contains("is-exiting")), false);
   await warning.getByRole("button", { name: "关闭", exact: true }).click();
   assert.equal(await page.getByText("免费下载 · 作品已标明作者和许可证", { exact: true }).count(), 0);
   assert.ok(await page.getByRole("button", { name: "导入并预览" }).isVisible());

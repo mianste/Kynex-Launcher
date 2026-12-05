@@ -2,9 +2,13 @@ package com.keke.kynex.core;
 
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.DosFileAttributeView;
 import java.util.Comparator;
 import java.util.Locale;
 import java.util.Set;
@@ -51,6 +55,53 @@ final class GameFiles {
     static void removeStaging(Path staging) throws IOException {
         try (var paths = Files.walk(staging)) {
             for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+        }
+    }
+
+    static void deletePermanently(Path target) throws IOException {
+        if (!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) return;
+        Path realRoot = target.toRealPath();
+        if (Files.isSymbolicLink(target) || !target.equals(realRoot)) {
+            throw new IOException("删除目标指向其他位置，已取消删除");
+        }
+        Files.walkFileTree(realRoot, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+                if (!dir.equals(realRoot) && (attrs.isSymbolicLink() || !dir.toRealPath().startsWith(realRoot))) {
+                    deleteEntry(dir);
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                deleteEntry(file);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException {
+                if (exc != null) throw exc;
+                deleteEntry(dir);
+                return FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
+    private static void deleteEntry(Path path) throws IOException {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException denied) {
+            DosFileAttributeView dos = Files.getFileAttributeView(path, DosFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+            if (dos != null) {
+                try {
+                    dos.setReadOnly(false);
+                } catch (IOException ignored) {
+                    // Preserve the original delete failure below if clearing read-only fails.
+                }
+            }
+            Files.deleteIfExists(path);
         }
     }
 }

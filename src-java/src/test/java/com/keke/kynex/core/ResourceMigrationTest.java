@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -344,6 +346,142 @@ final class ResourceMigrationTest {
         assertTrue(req.get("webOnly").getAsBoolean());
         assertTrue(req.getAsJsonArray("dependencies").isEmpty());
         assertFalse(req.getAsJsonArray("notes").isEmpty());
+    }
+
+    @Test
+    void reportsIncompatibleResourcePackDependencyWithoutBlockingInstallation(@TempDir Path temporary) throws Exception {
+        Path root = temporary.toRealPath();
+        Path instance = Files.createDirectories(root.resolve("instances/test"));
+        Files.writeString(instance.resolve("kxl.json"),
+            "{\"id\":\"test\",\"version\":\"26.3\",\"loader\":\"forge\",\"settings\":{\"isolation\":\"all\"}}");
+        var dependencyRequests = new AtomicInteger();
+        var network = new CatalogNetwork((url, timeout, limit, image, key) -> {
+            String path = url.getPath();
+            if (path.endsWith("/mods/860903/files/8430312")) {
+                return bytes("""
+                    {"data":{"id":8430312,"modId":860903,"displayName":"waystones_26.2.zip",
+                    "fileName":"waystones_26.2.zip","fileDate":"2026-07-14T11:31:45Z","releaseType":1,
+                    "downloadUrl":"https://edge.forgecdn.net/files/8430/312/waystones_26.2.zip",
+                    "hashes":[{"algo":1,"value":"356a192b7913b04c54574d18c28d46e6395428ab"}],
+                    "gameVersions":["26.2","26.3"],"dependencies":[{"modId":245755,"relationType":3}]}}
+                    """);
+            }
+            if (path.endsWith("/mods/245755")) {
+                return bytes("""
+                    {"data":{"id":245755,"classId":6,"name":"Waystones",
+                    "links":{"websiteUrl":"https://www.curseforge.com/minecraft/mc-mods/waystones"}}}
+                    """);
+            }
+            if (path.endsWith("/mods/245755/files")) {
+                if (dependencyRequests.incrementAndGet() > 1) throw new IOException("前置服务暂时不可用");
+                return bytes("{\"data\":[],\"pagination\":{\"totalCount\":0}}");
+            }
+            throw new IOException("Unexpected fixture request: " + url);
+        });
+        var catalog = new ResourceCatalog(network);
+        var installer = new ProjectInstaller(new GameDownloads(url -> new ByteArrayInputStream(bytes("1"))), network, catalog);
+        var request = json("""
+            {"id":"test","source":"curseforge","kind":"resourcepacks","project":"860903","versionId":"8430312","manualDependencies":true}
+            """);
+        var req = installer.requirements(root, root, request);
+        var dep = req.getAsJsonArray("dependencies").get(0).getAsJsonObject();
+        assertEquals("Waystones", dep.get("name").getAsString());
+        assertEquals("mods", dep.get("kind").getAsString());
+        assertFalse(dep.get("installed").getAsBoolean());
+        assertTrue(dep.get("unavailable").getAsBoolean());
+        assertTrue(dep.get("unavailableReason").getAsString().contains("Forge"));
+        assertFalse(req.getAsJsonArray("notes").isEmpty());
+
+        var installed = installer.install(root, root, request, new MinecraftInstaller.Progress() {});
+        assertEquals(1, dependencyRequests.get());
+        assertEquals(1, installed.get("files").getAsInt());
+        assertTrue(Files.isRegularFile(instance.resolve("resourcepacks/waystones_26.2.zip")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", ".disabled"})
+    void replacesOldModJarDuringUpdateWithoutLeavingABackup(String suffix, @TempDir Path temporary) throws Exception {
+        Path root = temporary.toRealPath();
+        Path instance = Files.createDirectories(root.resolve("instances/test"));
+        Path mods = Files.createDirectories(instance.resolve("mods"));
+        Files.writeString(instance.resolve("kxl.json"),
+            "{\"id\":\"test\",\"version\":\"1.21.1\",\"loader\":\"fabric\",\"settings\":{\"isolation\":\"all\"}}");
+        Path oldJar = Files.writeString(mods.resolve("demo-1.0.jar" + suffix), "old-mod");
+        assertTrue(oldJar.toFile().setReadOnly());
+        String oldSha = ResourceHashes.read(oldJar).sha1();
+        String newSha = "356a192b7913b04c54574d18c28d46e6395428ab"; // sha1("1")
+        var network = new CatalogNetwork((url, timeout, limit, image, key) -> {
+            String path = url.getPath();
+            if (path.endsWith("/version_files")) {
+                return bytes("{\"" + oldSha + "\":{\"id\":\"v1\",\"project_id\":\"demo\",\"version_number\":\"1.0\","
+                    + "\"date_published\":\"2026-01-01T00:00:00Z\",\"game_versions\":[\"1.21.1\"],\"loaders\":[\"fabric\"],"
+                    + "\"files\":[{\"filename\":\"demo-1.0.jar\",\"primary\":true,\"url\":\"https://cdn.modrinth.com/demo-1.0.jar\","
+                    + "\"hashes\":{\"sha1\":\"" + oldSha + "\"}}]}}");
+            }
+            if (path.endsWith("/version_files/update")) {
+                return bytes("{\"" + oldSha + "\":{\"id\":\"v2\",\"project_id\":\"demo\",\"version_number\":\"2.0\","
+                    + "\"date_published\":\"2026-06-01T00:00:00Z\",\"game_versions\":[\"1.21.1\"],\"loaders\":[\"fabric\"],"
+                    + "\"files\":[{\"filename\":\"demo-2.0.jar\",\"primary\":true,\"url\":\"https://cdn.modrinth.com/demo-2.0.jar\","
+                    + "\"hashes\":{\"sha1\":\"" + newSha + "\"}}]}}");
+            }
+            if (path.equals("/v2/version/v2")) {
+                return bytes("{\"id\":\"v2\",\"project_id\":\"demo\",\"version_number\":\"2.0\",\"dependencies\":[],"
+                    + "\"date_published\":\"2026-06-01T00:00:00Z\",\"game_versions\":[\"1.21.1\"],\"loaders\":[\"fabric\"],"
+                    + "\"files\":[{\"filename\":\"demo-2.0.jar\",\"primary\":true,\"url\":\"https://cdn.modrinth.com/demo-2.0.jar\","
+                    + "\"hashes\":{\"sha1\":\"" + newSha + "\"}}]}");
+            }
+            if (path.equals("/v2/project/demo")) {
+                return bytes("{\"id\":\"demo\",\"title\":\"Demo\",\"project_type\":\"mod\"}");
+            }
+            if (path.endsWith("/fingerprints/432")) {
+                return bytes("{\"data\":{\"exactMatches\":[]}}");
+            }
+            throw new IOException("Unexpected fixture request: " + url);
+        });
+        var catalog = new ResourceCatalog(network);
+        var installer = new ProjectInstaller(new GameDownloads(url -> new ByteArrayInputStream(bytes("1"))), network, catalog);
+        var updates = new ModUpdates(network, catalog, installer);
+        var result = updates.apply(root, root, json("{\"id\":\"test\"}"), new MinecraftInstaller.Progress() {});
+        assertEquals(1, result.get("updated").getAsInt());
+        assertTrue(Files.isRegularFile(mods.resolve("demo-2.0.jar" + suffix)));
+        if (!suffix.isEmpty()) assertFalse(Files.exists(mods.resolve("demo-2.0.jar")));
+        assertFalse(Files.exists(mods.resolve("demo-1.0.jar")));
+        assertFalse(Files.exists(mods.resolve("demo-1.0.jar.disabled")));
+        assertFalse(Files.exists(instance.resolve("mod-backups")));
+        try (var files = Files.list(mods)) {
+            assertEquals(1, files.count());
+        }
+        assertFalse(result.has("backup"));
+    }
+
+    @Test
+    void deletesInstanceDirectoryPermanentlyIncludingReadOnlyFiles(@TempDir Path temporary) throws Exception {
+        Path root = temporary.toRealPath();
+        Path dir = Files.createDirectories(root.resolve("instances/remove-me/nested"));
+        Path readonly = Files.writeString(dir.resolve("locked.txt"), "hello");
+        readonly.toFile().setReadOnly();
+        GameFiles.deletePermanently(root.resolve("instances/remove-me"));
+        assertFalse(Files.exists(root.resolve("instances/remove-me")));
+    }
+
+    @Test
+    void permanentlyDeletesSelectedResourceFileAndDirectory(@TempDir Path temporary) throws Exception {
+        Path root = temporary.toRealPath();
+        Path instance = Files.createDirectories(root.resolve("instances/test"));
+        Files.writeString(instance.resolve("kxl.json"),
+            "{\"id\":\"test\",\"version\":\"1.20.1\",\"loader\":\"forge\",\"settings\":{\"isolation\":\"all\"}}");
+        Path folder = Files.createDirectories(instance.resolve("resourcepacks/folder-pack"));
+        Files.writeString(folder.resolve("pack.mcmeta"), "{}");
+        Path zip = Files.writeString(folder.resolveSibling("delete.zip"), "test pack");
+        Path keep = Files.writeString(folder.resolveSibling("keep.zip"), "another pack");
+        var result = new LocalResources().remove(root, root, json("""
+            {"id":"test","kind":"resourcepacks","names":["delete.zip","folder-pack"]}
+            """));
+        assertEquals(2, result.getAsJsonArray("deleted").size());
+        assertTrue(result.getAsJsonArray("failed").isEmpty());
+        assertFalse(Files.exists(zip));
+        assertFalse(Files.exists(folder));
+        assertTrue(Files.isRegularFile(keep));
     }
 
     private static JsonObject json(String text) { return JsonFiles.JSON.fromJson(text, JsonObject.class); }

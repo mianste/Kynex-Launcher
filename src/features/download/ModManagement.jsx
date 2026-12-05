@@ -24,6 +24,7 @@ export function ResourceVersionPicker({
   gameFilter = "",
   loaderFilter = "",
   exactVersion,
+  initialVersions,
   snapshot,
   world,
   parentName,
@@ -45,7 +46,7 @@ export function ResourceVersionPicker({
     project.source !== "curseforge" &&
     project.download_state === "closed"
       ? project.download_note || "此地图暂未提供可安装的文件。"
-      : "";
+    : "";
   const query = versionQuery(project, {
     id,
     kind,
@@ -55,7 +56,7 @@ export function ResourceVersionPicker({
     curseforgeKey: s.settings.curseforgeKey,
     exactVersion,
   });
-  const seed = knownUnavailable ? undefined : versionCatalog.peek(query);
+  const seed = knownUnavailable ? undefined : initialVersions ?? versionCatalog.peek(query);
   const versionGroup = useId();
   const [rows, R] = useState(snapshot?.rows ?? seed?.versions ?? []);
   const [selected, S] = useState(() => snapshot?.selected ?? preferredVersion(seed?.versions ?? []));
@@ -65,7 +66,7 @@ export function ResourceVersionPicker({
   const [saving, Saving] = useState(false);
   const [saveError, SaveError] = useState("");
   const [error, E] = useState("");
-  const [warning, Warning] = useState("");
+  const [warning, Warning] = useState(seed?.warning ?? "");
   const [unavailable, Unavailable] = useState(
     knownUnavailable || seed?.unavailable || "",
   );
@@ -114,16 +115,20 @@ export function ResourceVersionPicker({
   const notes = checkedRequirements?.notes ?? [];
   const requirementBusy = !!requirementKey && !checkedRequirements && !currentRequirements;
   const requirementError = currentRequirements?.error || "";
-  const effectiveWebOnly = webOnlyChosen || !!checkedRequirements?.webOnly;
-  const effectiveDownloadable = canDownload && !checkedRequirements?.webOnly;
+  const effectiveWebOnly = webOnlyChosen || (!visualResource && !!checkedRequirements?.webOnly);
+  const effectiveDownloadable = canDownload && !effectiveWebOnly;
   const effectiveManualPage =
     manualPage || (effectiveWebOnly && projectPage ? projectPage : undefined);
   const missing = (checkedRequirements?.dependencies ?? []).filter((dependency) => !dependency.installed);
-  const needsDependencyWorld = kind === "datapacks" && !world && missing.some((dependency) => dependency.kind === "datapacks");
+  const actionableMissing = missing.filter((dependency) => !dependency.unavailable);
+  const unavailableMissing = missing.filter((dependency) => dependency.unavailable);
+  const blockingMissing = visualResource ? [] : actionableMissing;
+  const ignoreUnavailable = !visualResource && !actionableMissing.length && unavailableMissing.length > 0;
+  const needsDependencyWorld = kind === "datapacks" && !world && blockingMissing.some((dependency) => dependency.kind === "datapacks");
   const capture = () => ({ rows, selected, nextOffset });
   const showDependency = (dependency) => {
     if (needsDependencyWorld) chooseWorld(capture());
-    else if (!openDependency(dependency, capture())) InstallError("此资源的前置相互依赖，无法继续安装。");
+    else if (openDependency && !openDependency(dependency, capture())) InstallError("此资源的前置相互依赖，无法继续安装。");
   };
   useEffect(() => {
     if (!requirementKey) return;
@@ -185,11 +190,11 @@ export function ResourceVersionPicker({
   useEffect(() => {
     const token = ++generation.current;
     if (snapshot) return () => { generation.current++; };
-    const cached = knownUnavailable ? undefined : versionCatalog.peek(query);
+    const cached = knownUnavailable ? undefined : initialVersions ?? versionCatalog.peek(query);
     R(cached?.versions ?? []);
     S(preferredVersion(cached?.versions ?? []));
     Next(cached?.nextOffset ?? null);
-    Warning("");
+    Warning(cached?.warning ?? "");
     Unavailable(knownUnavailable || cached?.unavailable || "");
     ManualDownload(cached?.manualDownload);
     Schematic(cached?.schematic);
@@ -198,8 +203,11 @@ export function ResourceVersionPicker({
     if (knownUnavailable) {
       B(false);
       E("");
-    } else {
+    } else if (!cached || cached.refresh) {
       void loadPage(0, token);
+    } else {
+      E("");
+      B(false);
     }
     return () => {
       generation.current++;
@@ -284,6 +292,7 @@ export function ResourceVersionPicker({
       {!!dependencies.length && (
         <div className="field resource-dependency-list">
           <b>此版本的必需前置</b>
+          {visualResource && <p>可以先安装此文件，缺少前置时部分效果可能无法使用。</p>}
           {dependencies.map((d, index) => (
             <div className="spread resource-dependency" key={`${d.project_id}:${d.versionId || index}`}>
               <span>
@@ -292,14 +301,24 @@ export function ResourceVersionPicker({
                   mods: "模组", resourcepacks: "资源包", shaderpacks: "光影", datapacks: "数据包",
                 }[d.kind] || "资源"}`}
                 {" · "}{!checkedRequirements ? (requirementBusy ? "正在核对安装状态" : "安装状态待确认")
-                  : d.installed ? "已安装匹配版本" : "未安装"}
+                  : d.installed ? "已安装匹配版本"
+                  : d.unavailable ? (d.unavailableReason || "暂无适配当前实例的版本")
+                  : "未安装"}
               </span>
-              {checkedRequirements && <Button disabled={installing} onClick={() => showDependency(d)}>
-                下载 {d.name}
+              {checkedRequirements && !d.installed && !d.unavailable && openDependency && <Button disabled={installing} onClick={() => showDependency(d)}>
+                下载前置
+              </Button>}
+              {checkedRequirements && d.unavailable && d.pageUrl && <Button disabled={installing} onClick={() => guarded(() => external(d.pageUrl))}>
+                查看原页
               </Button>}
             </div>
           ))}
         </div>
+      )}
+      {ignoreUnavailable && (
+        <p className="notice" role="status">
+          部分声明的前置暂无适配当前实例的可下载版本；如已手动安装或确认兼容，可点击「仍要安装」。
+        </p>
       )}
       {visualList && !!notes.length && <h4>使用提示</h4>}
       {notes.map((note, index) => (
@@ -391,26 +410,27 @@ export function ResourceVersionPicker({
                   installing ||
                   !effectiveDownloadable ||
                   chosen.compatible === false ||
-                  requirementBusy ||
-                  !!requirementError ||
+                  (!visualResource && (requirementBusy || !!requirementError)) ||
+                  !desktop ||
                   (kind !== "modpacks" && !id)
                 }
                 onClick={async () => {
-                  if (missing.length) {
-                    showDependency(missing[0]);
+                  if (blockingMissing.length && openDependency) {
+                    showDependency(blockingMissing[0]);
                     return;
                   }
                   Installing(true);
                   InstallError("");
-                  try { await install(selected); }
+                  try { await install(selected, ignoreUnavailable ? { ignoreUnavailableDependencies: true } : undefined); }
                   catch (error) { InstallError(String(error).replace(/^Error: /, "")); }
                   finally { Installing(false); }
                 }}
               >
-                {requirementBusy ? "正在检查前置…"
-                  : needsDependencyWorld || (kind === "datapacks" && !world && !missing.length)
+                {requirementBusy && !visualResource ? "正在检查前置…"
+                  : needsDependencyWorld || (kind === "datapacks" && !world && !blockingMissing.length)
                   ? "下一步：选择存档"
-                  : missing.length ? `前往下载 ${missing[0].name}` : "安装此版本"}
+                  : blockingMissing.length && openDependency ? `前往下载 ${blockingMissing[0].name}`
+                  : ignoreUnavailable ? "仍要安装" : "安装此版本"}
               </Button>
             </>
           )}
@@ -844,7 +864,8 @@ export function ModUpdates({
   const [checking, Checking] = useState(
     () => useModUpdateState.getState().byId[id]?.checking ?? false,
   );
-  const [applying, Applying] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState(null);
+  const applying = pendingFiles !== null;
   const [error, E] = useState("");
   const [scanError, ScanError] = useState(
     () => useModUpdateState.getState().byId[id]?.error ?? "",
@@ -971,7 +992,8 @@ export function ModUpdates({
   ]);
   async function update(files) {
     if (busy) return;
-    Applying(true);
+    setPendingFiles(files ?? []);
+    S("");
     E("");
     try {
       const v = await api("update_mods", {
@@ -981,7 +1003,7 @@ export function ModUpdates({
       });
       S(
         v.updated
-          ? `已更新 ${v.updated} 个模组，旧文件已备份。`
+          ? `已更新 ${v.updated} 个模组，旧版本已永久删除。`
           : "暂无需要安装的兼容更新。",
       );
       await refresh();
@@ -989,12 +1011,12 @@ export function ModUpdates({
       E(String(e));
       await refresh().catch(() => {});
     } finally {
-      Applying(false);
+      setPendingFiles(null);
       ScanAgain((n) => n + 1);
     }
   }
   return (
-    <div className="mod-update-manager">
+    <div className="mod-update-manager" data-applying={applying || undefined}>
       <div className="mod-update-toolbar">
         <div>
           <h3>模组更新</h3>
@@ -1028,14 +1050,14 @@ export function ModUpdates({
           <Button
             primary
             disabled={!available || busy}
-            busy={applying}
+            busy={applying && !pendingFiles.length}
             onClick={() => void update()}
           >
             更新全部{available ? ` (${available})` : ""}
           </Button>
         </div>
       </div>
-      <div className="mod-update-filters" role="group" aria-label="模组状态">
+      <div className="mod-update-filters" role="group" aria-label="模组状态" data-fixed-ink>
         {[
           ["all", "全部", resources.length],
           ["enabled", "已启用", resources.filter((r) => r.enabled).length],
@@ -1054,7 +1076,7 @@ export function ModUpdates({
       </div>
       {mode === "auto" && (
         <p className="mod-update-note">
-          启动前自动检测并更新；更新失败会恢复旧文件并暂停本次启动。
+          启动前自动检测并更新。每个模组校验通过后会永久替换旧版本，更新失败时暂停本次启动。
         </p>
       )}
       {(error || scanError) && (
@@ -1067,7 +1089,7 @@ export function ModUpdates({
           {summary}
         </p>
       )}
-      {children({ byFile, busy, applying, checking, filter, update })}
+      {children({ byFile, busy, applying, pendingFiles, checking, filter, update })}
     </div>
   );
 }

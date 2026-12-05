@@ -753,35 +753,6 @@
   background: color-mix(in srgb, var(--accent) 82%, white);
 }
 
-/* Global sliding active pill indicator on every Tabs bar. */
-.app .tabs.motion-tabs {
-  position: relative;
-  isolation: isolate;
-}
-.app .tabs.motion-tabs > .kxl-tab-pill {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 0;
-  width: var(--selection-width, 0px);
-  height: var(--selection-height, 0px);
-  transform: translate3d(var(--selection-x, 0px), var(--selection-y, 0px), 0);
-  border-radius: 10px 10px 0 0;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  box-shadow: inset 0 -2px 0 var(--accent);
-  opacity: var(--selection-ready, 0);
-  pointer-events: none;
-  transition:
-    transform 300ms var(--motion-spring),
-    width 300ms var(--motion-spring),
-    height 260ms var(--motion-spring),
-    opacity 160ms var(--motion-standard);
-}
-.app .tabs.motion-tabs > button {
-  position: relative;
-  z-index: 1;
-}
-
 /* Global Checkbox & Radio spring bounce, checkmark flourish & halo ring. */
 .app :where(input[type="checkbox"], input[type="radio"]) {
   position: relative;

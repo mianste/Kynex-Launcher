@@ -1,5 +1,5 @@
 import { useGuideSection, isGuideActive } from "../../lib/guideNavigation";
-import { InstanceIcon } from "../../components/ui/LoaderIcon";
+import { InstanceIcon, loaderLabels } from "../../components/ui/LoaderIcon";
 import { GameDirectoryBar } from "./GameDirectoryBar";
 import { ResourceDeleteDialog } from "./ResourceDeleteDialog";
 import { SchematicPreviewDialog } from "./SchematicPreviewDialog";
@@ -14,7 +14,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Box,
-  Globe,
   Plus,
   Settings,
   ArrowLeft,
@@ -30,6 +29,7 @@ import {
   CheckSquare,
   CircleMinus,
   CircleCheck,
+  ChevronDown,
   Eye,
   Sun,
   Image as ImageIcon,
@@ -98,7 +98,7 @@ async function chooseInstanceIcon(id) {
   );
   return true;
 }
-export function Library() {
+export function Library({ importPack }) {
   const s = useStore();
   const [q, Q] = useState("");
   const [type, T] = useState("全部");
@@ -152,6 +152,13 @@ export function Library() {
       i.name.toLowerCase().includes(q.toLowerCase()) &&
       (type === "全部" || type === "实例"),
   );
+  const groups = { 整合包: [], 模组版本: [], 原版: [] };
+  for (const instance of shown) {
+    const group = instance.modpack || instance.packSource || instance.packIcon || instance.packLogo
+      ? "整合包"
+      : instance.loader === "vanilla" ? "原版" : "模组版本";
+    groups[group].push(instance);
+  }
   async function uploadIcon(id) {
     if (!(await chooseInstanceIcon(id))) return;
     s.notify("实例图标已更新");
@@ -182,80 +189,73 @@ export function Library() {
             {t}
           </Chip>
         ))}
+        <Button className="library-import" disabled={!desktop} onClick={() => guarded(importPack)}>
+          <PackageOpen size={15} /> 导入整合包
+        </Button>
       </div>
       {shown.length ? (
-        <div className="library-grid">
-          {shown.map((i, n) => (
-            <div
-              className={`instance-card game-${i.game}`}
-              key={i.id}
-              style={{ animationDelay: `${n * 30}ms` }}
-              onPointerEnter={() => warmHoveredInstance(i.id)}
-              onPointerLeave={() =>
-                window.clearTimeout(hoveredInstance.current)
-              }
-              onFocus={() => warmHoveredInstance(i.id)}
-            >
-              <button
-                className={`instance-cover cover-${i.loader}`}
-                onClick={() => {
-                  useStore.setState({ selected: i.id });
-                  s.setPage("instance");
-                }}
-              >
-                <InstanceIcon instance={i} cover />
-                <Badge>
-                  {i.loader.toUpperCase()}
-                  {i.loader === "forge" && i.optifineVersion
-                    ? " + OptiFine"
-                    : ""}
-                </Badge>
-              </button>
-              <div className="instance-body">
-                <button
-                  className="instance-title"
-                  onClick={() => {
-                    useStore.setState({ selected: i.id });
-                    s.setPage("instance");
-                  }}
-                >
-                  {i.name}
-                </button>
-                <p className="mono">Minecraft {i.version}</p>
-                <div className="spread">
-                  <Badge tone="ok">Java</Badge>
-                  <div className="actions">
-                    <Button
-                      aria-label={`更换 ${i.name} 图标`}
-                      title="更换实例图标"
-                      onClick={() => guarded(() => uploadIcon(i.id))}
+        <div className="instance-list">
+          {Object.entries(groups).filter(([, instances]) => instances.length).map(([label, instances]) => (
+            <details className="instance-list-group" key={label} open>
+              <summary><ChevronDown size={16} /><b>{label}</b><small>{instances.length}</small></summary>
+              <ul>
+                {instances.map((i) => (
+                  <li
+                    className="instance-list-row"
+                    data-current={i.id === s.selected || undefined}
+                    key={i.id}
+                    onPointerEnter={() => warmHoveredInstance(i.id)}
+                    onPointerLeave={() => window.clearTimeout(hoveredInstance.current)}
+                    onFocus={() => warmHoveredInstance(i.id)}
+                  >
+                    <button
+                      className="instance-list-open"
+                      onClick={() => {
+                        useStore.setState({ selected: i.id });
+                        s.setPage("instance");
+                      }}
                     >
-                      <ImagePlus size={14} />
-                    </Button>
-                    <Button
-                      aria-label={`导出 ${i.name} 整合包`}
-                      title="导出整合包"
-                      onClick={() => s.show("export", i.id)}
-                    >
-                      <PackageOpen size={14} />
-                    </Button>
-                    <Button
-                      aria-label={`${i.name} 版本设置`}
-                      onClick={() => s.show("instance-settings", i.id)}
-                    >
-                      <Settings size={14} />
-                    </Button>
-                    <Button
-                      aria-label={`删除 ${i.name}`}
-                      title="删除版本"
-                      onClick={() => s.show("remove-instance", i.id)}
-                    >
-                      <Trash2 size={14} />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
+                      <InstanceIcon instance={i} className="instance-list-icon" />
+                      <span>
+                        <b>{i.name}</b>
+                        <small>Minecraft {i.version} · {loaderLabels[i.loader] ?? i.loader}{i.loader === "forge" && i.optifineVersion ? " + OptiFine" : ""}</small>
+                      </span>
+                      {i.id === s.selected && <span className="instance-list-current">当前版本</span>}
+                    </button>
+                    <div className="instance-list-actions">
+                      <Button
+                        aria-label={`更换 ${i.name} 图标`}
+                        title="更换实例图标"
+                        onClick={() => guarded(() => uploadIcon(i.id))}
+                      >
+                        <ImagePlus size={14} />
+                      </Button>
+                      <Button
+                        aria-label={`导出 ${i.name} 整合包`}
+                        title="导出整合包"
+                        onClick={() => s.show("export", i.id)}
+                      >
+                        <PackageOpen size={14} />
+                      </Button>
+                      <Button
+                        aria-label={`${i.name} 版本设置`}
+                        title="版本设置"
+                        onClick={() => s.show("instance-settings", i.id)}
+                      >
+                        <Settings size={14} />
+                      </Button>
+                      <Button
+                        aria-label={`${i.externalVersion ? "移除" : "永久删除"} ${i.name}`}
+                        title={i.externalVersion ? "从列表移除版本" : "永久删除版本"}
+                        onClick={() => s.show("remove-instance", i.id)}
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
           ))}
         </div>
       ) : type === "存档" && worlds.length ? (
@@ -668,6 +668,7 @@ export function InstanceDetail() {
     if (!i || !names.length || resourceBusy) return;
     DeleteRequestState({
       id: i.id,
+      directoryId: s.directoryId,
       kind: tabKinds[tab],
       world: tab === "数据包" ? dataWorld || undefined : undefined,
       directory: schematic ? scopeRows[0]?.directory : undefined,
@@ -703,6 +704,9 @@ export function InstanceDetail() {
           >
             {visible.map((r, n) => {
               const update = updates?.byFile.get(r.name);
+              const pendingFiles = updates?.pendingFiles;
+              const updating = !!pendingFiles &&
+                (pendingFiles.includes(r.name) || (!pendingFiles.length && r.enabled));
               const SelectionContent = managed ? "button" : "div";
               return (
                 <div
@@ -835,10 +839,11 @@ export function InstanceDetail() {
                       {update?.status === "update" && (
                         <Button
                           disabled={updates?.busy}
+                          busy={updating}
                           onClick={() => void updates?.update([r.name])}
                         >
-                          <ArrowUp size={14} />
-                          更新
+                          {!updating && <ArrowUp size={14} />}
+                          {updating ? "更新中" : "更新"}
                         </Button>
                       )}
                     </div>
@@ -868,6 +873,7 @@ export function InstanceDetail() {
                         <Eye size={16} /> 预览
                       </Button>
                     )}
+
                     {!schematic && tab !== "存档" && (managed ? (
                         <Button
                           className="resource-enable-button"
@@ -970,7 +976,7 @@ export function InstanceDetail() {
               before.filter((name) => !deleted.includes(name)),
             );
             R((before) => before.filter((r) => !deleted.includes(r.name)));
-            s.notify(`已将 ${deleted.length} 个文件移到回收站`);
+            s.notify(`已永久删除 ${deleted.length} 项`);
             await refreshResources();
           }}
         />
@@ -1093,7 +1099,7 @@ export function InstanceDetail() {
       ) : (
         <div
           key={tab}
-          className={`resource-dropzone kxl-tab-stage ${managed ? "pcl-resource-page" : ""} ${selectedResources.length ? "has-selection" : ""} ${dragging ? "dragging" : ""}`}
+          className={`resource-dropzone kxl-tab-stage ${managed ? "instance-resource-page" : ""} ${selectedResources.length ? "has-selection" : ""} ${dragging ? "dragging" : ""}`}
           onKeyDown={(event) => {
             if (
               !managed ||
@@ -1270,7 +1276,9 @@ export function InstanceDetail() {
               </Button>
             </div>
           )}
-          {managed && <div className="resource-drag-count" aria-hidden="true" />}
+          {managed && (
+            <div className="resource-drag-count" aria-hidden="true" />
+          )}
 
           {tab === "资源包" && (
             <small className="muted">

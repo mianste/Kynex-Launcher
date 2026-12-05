@@ -111,7 +111,7 @@ export function useResourceDragSelection(names, selected, setSelected, disabled)
     state.positions = new Map(state.rows.map((row, index) => [row, index]));
     state.scrollParent = scrollContainer(state.element);
     state.scrollBounds = state.scrollParent?.getBoundingClientRect();
-    state.panel = state.element.closest(".pcl-resource-page");
+    state.panel = state.element.closest(".instance-resource-page");
     state.count = state.panel?.querySelector(".resource-drag-count");
     state.element.setPointerCapture(state.pointer);
     state.panel?.setAttribute("data-selecting", "true");

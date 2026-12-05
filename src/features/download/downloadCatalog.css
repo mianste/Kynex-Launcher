@@ -63,10 +63,6 @@
   font-size: 15px;
   overflow-wrap: anywhere;
 }
-.project-result-row .project-title-line h3 small {
-  font-size: 11px;
-  color: var(--text2);
-}
 .project-result-row .project-title-line .badge {
   white-space: nowrap;
   flex: none;
@@ -237,3 +233,9 @@
 .catalog-copyright-warning > svg { flex: none; color: var(--warn); }
 .catalog-copyright-warning strong { font-size: 1.125rem; }
 .catalog-copyright-warning p { margin: 8px 0 0; line-height: 1.6; }
+.app .overlay > .catalog-copyright-modal > footer > .catalog-copyright-close:disabled {
+  animation: none;
+  transition: none;
+  background: var(--elev);
+  color: var(--text2);
+}

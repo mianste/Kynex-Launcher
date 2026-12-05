@@ -10,6 +10,13 @@ export const requirementsCatalog = new CatalogCache(
   5_000,
 );
 
+export async function loadFirstVersionPage(query) {
+  const result = await versionCatalog.get(query);
+  return result.refresh && !result.versions.length
+    ? versionCatalog.get(query, true)
+    : result;
+}
+
 export function preferredVersion(rows) {
   return rows.find((version) => version.compatible !== false)?.id || rows[0]?.id || "";
 }

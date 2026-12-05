@@ -39,7 +39,7 @@ final class MinecraftInstallerTest {
         assertTrue(rows.get(1).getAsJsonObject().get("ok").getAsBoolean());
     }
 
-    private static final String ID = "1.7.10";
+    static final String ID = "1.7.10";
 
     @Test
     void verifiesAndReusesGameFilesWithoutOverwritingAnExistingInstance(@TempDir Path root) throws Exception {
@@ -192,7 +192,7 @@ final class MinecraftInstallerTest {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(value));
     }
 
-    private static final class Fixture {
+    static final class Fixture {
         final Map<String, byte[]> resources = new ConcurrentHashMap<>();
         final Map<String, Integer> requests = new ConcurrentHashMap<>();
         final GameDownloads downloads = new GameDownloads(this::open);

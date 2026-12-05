@@ -117,6 +117,7 @@ final class CatalogNetwork {
 
     JsonElement post(String url, String key, JsonElement body) throws IOException {
         URI address = uri(url, API_HOSTS);
+        if (!platformFallback) return parse(transfer.fetch(address, REQUEST_TIMEOUT, (int) GameDownloads.DOCUMENT_LIMIT, false, key));
         var request = (HttpsURLConnection) address.toURL().openConnection();
         request.setInstanceFollowRedirects(false);
         request.setConnectTimeout(7500);

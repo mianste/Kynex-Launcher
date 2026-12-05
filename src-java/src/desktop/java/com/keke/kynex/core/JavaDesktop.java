@@ -579,7 +579,7 @@ public final class JavaDesktop {
             case "schematic_appearance" -> schematicAppearance.load(selectedRoot(payload), dataRoot, payload);
             case "import_resource", "import_resource_paths" -> localResources.importResources(selectedRoot(payload), dataRoot, payload,
                 action.equals("import_resource_paths"));
-            case "delete_resources" -> localResources.remove(selectedRoot(payload), dataRoot, payload, JavaDesktop::recycle);
+            case "delete_resources" -> localResources.remove(selectedRoot(payload), dataRoot, payload);
             case "ensure_loader_components" -> ensureComponents(selectedRoot(payload), payload);
             case "toggle_resource" -> {
                 localResources.toggle(selectedRoot(payload), dataRoot, payload);
@@ -717,15 +717,22 @@ public final class JavaDesktop {
         return result;
     }
 
-    private static boolean recycle(Path file) {
-        return WindowsShell.recycle(file);
-    }
-
     private JsonObject deleteInstance(Path root, JsonObject payload) throws IOException {
         Path instance = LocalGameFiles.instance(root, payload);
         JsonObject info = LocalGameFiles.configuration(instance);
-        if (!text(info, "externalVersion", "").isEmpty()) ExternalInstances.hide(root, info);
-        else if (!recycle(instance)) throw new IOException("无法将该实例移到回收站，请退出游戏并关闭占用该目录的程序后重试。");
+        if (!text(info, "externalVersion", "").isEmpty()) {
+            ExternalInstances.hide(root, info);
+        } else {
+            Path resolved = instance.toRealPath();
+            if (LaunchWorkspace.running(resolved)) {
+                throw new IOException("该版本正在运行，请先退出游戏后再删除。");
+            }
+            try {
+                GameFiles.deletePermanently(resolved);
+            } catch (IOException failure) {
+                throw new IOException("无法永久删除该实例，请退出游戏并关闭占用该目录的程序后重试。", failure);
+            }
+        }
         var result = new JsonObject();
         result.addProperty("name", text(info, "name", required(payload, "id")));
         return result;

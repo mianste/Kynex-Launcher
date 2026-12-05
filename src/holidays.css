@@ -769,6 +769,8 @@
 :root[data-holiday] .app .chip.on,
 :root[data-holiday] .app .tabs button.on {
   border-color: color-mix(in srgb, var(--accent) 54%, transparent);
+}
+:root[data-holiday] .app .chip.on {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 :root[data-holiday] .app .badge {

@@ -22,7 +22,9 @@ import static com.keke.kynex.core.WorkshopPlans.json;
 
 final class PackArtwork {
     private static final List<String> DIRECTORY = List.of("config/fancymenu/assets", "config/bettertitlemenu", "config/custommainmenu");
-    private static final int LIMIT = 2 * 1024 * 1024;
+    static final int LIMIT = 2 * 1024 * 1024;
+    static final Map<String, String> ARCHIVE_ICONS = Map.of(
+        "image/png", "icon.png", "image/jpeg", "icon.jpg", "image/webp", "icon.webp");
     private final Path data;
     private final CatalogNetwork network;
     private final ResourceCatalog resources;

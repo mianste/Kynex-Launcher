@@ -243,11 +243,11 @@
 }
 .resource-dependency > span {
   overflow-wrap: anywhere;
+  min-width: 0;
 }
 .resource-dependency > .btn {
   flex-shrink: 0;
-  max-width: 55%;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .resource-version-requirements .field > b {
   font-size: 12px;

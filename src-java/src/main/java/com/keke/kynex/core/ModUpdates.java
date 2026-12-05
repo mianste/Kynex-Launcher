@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 
@@ -128,12 +127,7 @@ final class ModUpdates {
         if (updates.isEmpty()) return json("updated", 0);
         Path instance = LocalGameFiles.instance(root, request);
         Path mods = folder(root, dataRoot, request).toRealPath();
-        Path backup = GameFiles.target(instance, "mod-backups/" + UUID.randomUUID() + "/mods");
-        Files.createDirectory(backup);
-        copyFiles(mods, backup);
         Path receipt = GameFiles.target(instance, "installed-projects.json");
-        byte[] prior = Files.isRegularFile(receipt, LinkOption.NOFOLLOW_LINKS) ? Files.readAllBytes(receipt) : null;
-        if (prior != null) JsonFiles.atomicWrite(backup.getParent().resolve("installed-projects.json"), prior);
         int done = 0;
         try {
             for (JsonObject selected : updates) {
@@ -143,35 +137,37 @@ final class ModUpdates {
                 String key = source.equals("curseforge") ? "cf-" + project : project;
                 JsonObject records = load(receipt);
                 JsonObject installed = object(records.get(key));
-                if (version.equals(identifier(installed.get("version"))) && verified(mods, installed)) continue;
+                if (version.equals(identifier(installed.get("version"))) && verified(mods, installed)) {
+                    removePriorFile(mods, old, sha, text(installed, "file", ""));
+                    if (old.endsWith(".disabled")) keepDisabled(mods, receipt, key, old, sha, object(load(receipt).get(key)));
+                    removeStaleRecords(receipt, key, old, sha);
+                    progress.update("更新模组", ++done, updates.size());
+                    continue;
+                }
                 Path existing = GameFiles.target(mods, old);
                 if (!GameDownloads.matches(existing, sha, progress::stopped)) throw new IOException("检测后模组已变化，请重新检测");
+                seedLocalRecords(records, all, source, mods);
                 records.add(key, json("file", old, "sha1", sha, "version", required(selected, "currentId")));
-                JsonFiles.write(receipt, records);
                 JsonObject install = request.deepCopy();
                 install.addProperty("project", project);
                 install.addProperty("versionId", version);
                 install.addProperty("source", source);
                 install.addProperty("kind", "mods");
+                install.addProperty("replacePrior", true);
                 projects.install(root, dataRoot, install, new MinecraftInstaller.Progress() {
                     @Override public boolean stopped() { return progress.stopped(); }
                     @Override public void update(String step, int stepDone, int total) { progress.update(step, stepDone, total); }
-                });
-                if (old.endsWith(".disabled")) keepDisabled(mods, old, sha, object(load(receipt).get(key)));
+                }, records);
+                JsonObject updatedRow = object(load(receipt).get(key));
+                removePriorFile(mods, old, sha, text(updatedRow, "file", ""));
+                removeStaleRecords(receipt, key, old, sha);
                 progress.update("更新模组", ++done, updates.size());
             }
             progress.commit(() -> {});
-            return json("updated", updates.size(), "backup", backup.getParent().toString());
-        } catch (IOException | InterruptedException | RuntimeException failure) {
-            try {
-                restoreFiles(mods, backup);
-                if (prior != null) JsonFiles.atomicWrite(receipt, prior);
-                else Files.deleteIfExists(receipt);
-            } catch (IOException recovery) {
-                failure.addSuppressed(recovery);
-                throw new IOException("模组更新失败，备份保存在 " + backup.getParent(), failure);
-            }
-            throw failure;
+            return json("updated", done);
+        } catch (IOException failure) {
+            if (done == 0) throw failure;
+            throw new IOException("已更新 " + done + " 个模组，剩余更新失败：" + failure.getMessage(), failure);
         }
     }
 
@@ -393,33 +389,74 @@ final class ModUpdates {
         return !name.isEmpty() && !hash.isEmpty() && GameDownloads.matches(GameFiles.target(mods, name), hash, () -> false);
     }
 
-    private static void keepDisabled(Path mods, String old, String priorHash, JsonObject row) throws IOException {
-        Path fresh = GameFiles.target(mods, required(row, "file"));
-        String name = fresh.getFileName().toString();
-        Path destination = GameFiles.target(mods, name + ".disabled");
-        if (Files.isRegularFile(fresh)) {
-            if (Files.exists(destination) && !GameDownloads.matches(destination, priorHash, () -> false)) throw new IOException("新版已存在同名禁用模组");
-            Files.move(fresh, destination, StandardCopyOption.REPLACE_EXISTING);
+    private static void seedLocalRecords(JsonObject records, List<JsonObject> all, String source, Path mods) throws IOException {
+        for (JsonObject item : all) {
+            String project = identifier(object(item.get("identities")).get(source));
+            if (project.isEmpty()) continue;
+            String key = source.equals("curseforge") ? "cf-" + project : project;
+            if (verified(mods, object(records.get(key)))) continue;
+            String file = text(item, "file", "");
+            String sha = text(item, "sha1", "");
+            if (file.isEmpty() || sha.isEmpty()) continue;
+            Path local = GameFiles.target(mods, file);
+            if (!GameDownloads.matches(local, sha, () -> false)) continue;
+            records.add(key, json("file", file, "sha1", sha, "version", text(item, "currentId", "")));
         }
+    }
+
+    private static void removePriorFile(Path mods, String old, String priorHash, String currentFile) throws IOException {
+        if (old.isEmpty() || old.equals(currentFile)) return;
         Path previous = GameFiles.target(mods, old);
-        if (!previous.equals(destination) && GameDownloads.matches(previous, priorHash, () -> false)) Files.delete(previous);
-        Path doubled = GameFiles.target(mods, old + ".disabled");
-        if (!doubled.equals(destination) && GameDownloads.matches(doubled, priorHash, () -> false)) Files.delete(doubled);
-    }
-
-    private static void restoreFiles(Path mods, Path backup) throws IOException {
-        try (var paths = Files.list(mods)) {
-            for (Path file : paths.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)).toList()) Files.delete(file);
+        if (Files.isRegularFile(previous, LinkOption.NOFOLLOW_LINKS) && GameDownloads.matches(previous, priorHash, () -> false)) {
+            Files.delete(previous);
         }
-        copyFiles(backup, mods);
-    }
-
-    private static void copyFiles(Path from, Path to) throws IOException {
-        try (var list = Files.list(from)) {
-            for (Path file : list.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)).toList()) {
-                if (file.equals(file.toRealPath())) Files.copy(file, GameFiles.target(to, file.getFileName().toString()), StandardCopyOption.COPY_ATTRIBUTES);
+        String disabledName = old + ".disabled";
+        if (!disabledName.equals(currentFile)) {
+            Path disabled = GameFiles.target(mods, disabledName);
+            if (Files.isRegularFile(disabled, LinkOption.NOFOLLOW_LINKS) && GameDownloads.matches(disabled, priorHash, () -> false)) {
+                Files.delete(disabled);
             }
         }
+    }
+
+    private static void removeStaleRecords(Path receipt, String keepKey, String oldFile, String priorHash) throws IOException {
+        JsonObject records = load(receipt);
+        boolean changed = false;
+        var keys = new ArrayList<>(records.keySet());
+        for (String key : keys) {
+            if (key.equals(keepKey)) continue;
+            JsonObject row = object(records.get(key));
+            if (oldFile.equals(text(row, "file", "")) && priorHash.equalsIgnoreCase(text(row, "sha1", ""))) {
+                records.remove(key);
+                changed = true;
+            }
+        }
+        if (changed) JsonFiles.write(receipt, records);
+    }
+
+    private static void keepDisabled(Path mods, Path receipt, String key, String old, String priorHash, JsonObject row) throws IOException {
+        String freshName = text(row, "file", "");
+        if (freshName.isEmpty()) return;
+        Path fresh = GameFiles.target(mods, freshName);
+        String name = fresh.getFileName().toString();
+        Path destination = name.endsWith(".disabled") ? fresh : GameFiles.target(mods, name + ".disabled");
+        if (!fresh.equals(destination) && Files.isRegularFile(fresh)) {
+            if (Files.exists(destination) && !GameDownloads.matches(destination, priorHash, () -> false)) throw new IOException("新版已存在同名禁用模组");
+            Files.move(fresh, destination, StandardCopyOption.REPLACE_EXISTING);
+            JsonObject records = load(receipt);
+            JsonObject updated = object(records.get(key)).deepCopy();
+            if (!updated.isEmpty()) {
+                updated.addProperty("file", destination.getFileName().toString());
+                records.add(key, updated);
+                JsonFiles.write(receipt, records);
+            }
+        }
+        Path previous = GameFiles.target(mods, old);
+        if (!previous.equals(destination) && Files.isRegularFile(previous, LinkOption.NOFOLLOW_LINKS)
+            && GameDownloads.matches(previous, priorHash, () -> false)) Files.delete(previous);
+        Path doubled = GameFiles.target(mods, old + ".disabled");
+        if (!doubled.equals(destination) && Files.isRegularFile(doubled, LinkOption.NOFOLLOW_LINKS)
+            && GameDownloads.matches(doubled, priorHash, () -> false)) Files.delete(doubled);
     }
 
     private static Set<String> labels(JsonArray list) {

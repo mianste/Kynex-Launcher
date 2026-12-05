@@ -1922,7 +1922,7 @@
   backdrop-filter: blur(var(--ui-blur, 26px));
   -webkit-backdrop-filter: blur(var(--ui-blur, 26px));
 }
-.app .pcl-resource-page {
+.app .instance-resource-page {
   --resource-panel: var(--glass);
 }
 

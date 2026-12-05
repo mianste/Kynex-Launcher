@@ -5221,7 +5221,7 @@ body {
   transform-origin: bottom;
 }
 
-/* Release notices share the launcher material and PCL-style confirmation flow. */
+/* Release notices use the shared launcher material. */
 .release-notice { display:flex; align-items:center; gap:18px; margin:4px 0 24px; }
 .release-emblem { display:grid; place-items:center; width:62px; height:62px; flex:none; border-radius:20px; background:color-mix(in srgb,var(--accent) 14%,var(--glass-thin)); color:var(--accent); }
 .release-channel { color:var(--text2); font-size:12px; }

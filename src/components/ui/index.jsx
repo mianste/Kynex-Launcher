@@ -1,5 +1,4 @@
 import { pressWave } from "../../lib/motionFeedback";
-import { useSelectionMotion } from "../../lib/useSelectionMotion";
 import { ChoiceSelect } from "./ChoiceSelect";
 export { ChoiceSelect } from "./ChoiceSelect";
 import { useEffect, useContext, useRef, useId, useState } from "react";
@@ -159,11 +158,8 @@ export function Card({ children, className = "" }) {
   return <div className={`card ${className}`}>{children}</div>;
 }
 export function Tabs({ items, value, onChange }) {
-  const root = useRef(null);
-  useSelectionMotion(root, 'button[aria-selected="true"]');
   return (
-    <div className="tabs motion-tabs" role="tablist" ref={root}>
-      <span className="kxl-tab-pill" aria-hidden="true" />
+    <div className="tabs motion-tabs" role="tablist">
       {items.map((t) => (
         <button
           key={t}

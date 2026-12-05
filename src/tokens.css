@@ -1,6 +1,9 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+.app {
+  --resource-filter-selected: color-mix(in srgb, var(--accent) 24%, var(--surface));
+}
 :root {
   --bg: #000000;
   --surface: #111113;

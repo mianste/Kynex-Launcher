@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { Button, Modal } from "../../components/ui";
-import { api } from "../../lib/bridge";
+import { api, desktop } from "../../lib/bridge";
 export function ResourceDeleteDialog({ request, close, completed }) {
   const [busy, Busy] = useState(false);
   const [names, Names] = useState(request.names);
@@ -13,6 +13,7 @@ export function ResourceDeleteDialog({ request, close, completed }) {
     ErrorText("");
     try {
       const result = await api("delete_resources", {
+        directoryId: request.directoryId,
         id: request.id,
         kind: request.kind,
         world: request.world,
@@ -37,7 +38,7 @@ export function ResourceDeleteDialog({ request, close, completed }) {
   }
   return (
     <Modal
-      title={`删除${request.label}`}
+      title={`永久删除${request.label}`}
       onClose={dismiss}
       className="resource-delete-dialog"
       footer={
@@ -50,15 +51,16 @@ export function ResourceDeleteDialog({ request, close, completed }) {
               primary
               className="resource-delete-confirm"
               busy={busy}
+              disabled={!desktop}
               onClick={() => void remove()}
             >
-              删除 {names.length} 个文件
+              永久删除（{names.length}）
             </Button>
           )}
         </>
       }
     >
-      <p>将所选{request.label}移到系统回收站，需要时可从回收站还原。</p>
+      <p>所选{request.label}将从磁盘永久删除，无法恢复。</p>
       {request.world && <p className="muted">存档：{request.world}</p>}
       {request.shared && (
         <p className="notice">

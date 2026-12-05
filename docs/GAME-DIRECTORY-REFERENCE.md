@@ -1,10 +1,5 @@
 # 自定义游戏目录
 
-2026-11-09 阅读已获取的官方源码，独立实现本项目的目录功能，没有复制外部项目代码。
-
-- PCL，提交 `93ede5d9e638c99fcec853a9ba1eecd91ceee7f5`：[PageSelectLeft.xaml.vb](https://github.com/Meloong-Git/PCL/blob/93ede5d9e638c99fcec853a9ba1eecd91ceee7f5/Plain%20Craft%20Launcher%202/Pages/PageSelectLeft.xaml.vb)。参考游戏文件夹列表、添加已有文件夹、当前选择和版本列表联动。
-- HMCL，提交 `a11873f4a2c20c822152494f8d285549a8c4d943`：[GameDirectoryManager.java](https://github.com/HMCL-dev/HMCL/blob/a11873f4a2c20c822152494f8d285549a8c4d943/HMCL/src/main/java/org/jackhuang/hmcl/setting/GameDirectoryManager.java)、[GameSettings.java](https://github.com/HMCL-dev/HMCL/blob/a11873f4a2c20c822152494f8d285549a8c4d943/HMCL/src/main/java/org/jackhuang/hmcl/setting/GameSettings.java)、[LegacyGameSettingsMigrator.java](https://github.com/HMCL-dev/HMCL/blob/a11873f4a2c20c822152494f8d285549a8c4d943/HMCL/src/main/java/org/jackhuang/hmcl/setting/LegacyGameSettingsMigrator.java)。参考目录具有稳定标识、当前目录与当前版本分开管理，以及单版本运行目录的设置。
-
 ## 本项目行为
 
 - 版本页提供游戏目录列表，可添加、切换、刷新、打开和移除。名称与绝对路径保存到原数据目录中的 `game-directories.json`；原默认游戏目录继续使用。

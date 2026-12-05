@@ -29,7 +29,7 @@ import { prefetchGalleryImage } from "./ResourceGallery";
 import { catalogCache } from "./catalogCache";
 import { resourcePages } from "./resourcePages";
 import { CatalogLoading } from "./CatalogLoading";
-import { preferredVersion, requirementsCatalog, requirementsQuery, versionCatalog, versionQuery } from "./versionCatalog";
+import { loadFirstVersionPage, preferredVersion, requirementsCatalog, requirementsQuery, versionCatalog, versionQuery } from "./versionCatalog";
 import { SchematicCatalog } from "./SchematicCatalog";
 import { CopyrightNotice } from "./CopyrightNotice";
 import "./downloadCatalog.css";
@@ -153,6 +153,7 @@ export function Download() {
     }
   });
   const [versionProject, VP] = useState(null);
+  const [openingProject, setOpeningProject] = useState(null);
   const [schematicJump, SchematicJump] = useState();
   const [schematicsVisited, setSchematicsVisited] = useState(false);
   const [seenCopyright, SeenCopyright] = useState("");
@@ -164,6 +165,7 @@ export function Download() {
   const [searchRevision, RetrySearch] = useState(0);
   const request = useRef(0);
   const projectPrefetch = useRef();
+  const versionOpening = useRef(0);
   const previousQuery = useRef({ kind, query: q.trim() });
   const previousRevision = useRef(searchRevision);
   function selectKind(next) {
@@ -197,36 +199,83 @@ export function Download() {
   const busy =
     (kind === "游戏本体" && manifestBusy) ||
     (searchBusy && projects.length === 0);
-  useEffect(() => () => clearTimeout(projectPrefetch.current), []);
-  function prefetchProject(project) {
-    if (
-      !desktop ||
-      !projectKinds[kind] ||
-      (kind === "地图" &&
-        project.download_state === "closed" &&
-        project.source !== "curseforge")
-    )
-      return;
-    clearTimeout(projectPrefetch.current);
-    const serial = request.current;
-    const query = versionQuery(project, {
-      id: s.selected,
-      kind: projectKinds[kind].install,
-      game: gameFilter,
-      loader: loaderFilter,
+  const projectSelection = (project) => ({
+    project, category: kind, targetId: s.selected, game: gameFilter, loader: loaderFilter,
+  });
+  const projectVersionQuery = ({ project, category, targetId, game, loader }) =>
+    versionQuery(project, {
+      id: targetId,
+      kind: projectKinds[category].install,
+      game,
+      loader,
       directoryId: s.directoryId,
       curseforgeKey: s.settings.curseforgeKey,
     });
+  const canLoadProject = (project) =>
+    desktop && projectKind && !(kind === "地图" && project.download_state === "closed" && project.source !== "curseforge");
+  useEffect(() => {
+    setOpeningProject(null);
+    return () => {
+      window.clearTimeout(projectPrefetch.current);
+      versionOpening.current++;
+    };
+  }, [payload, s.selected]);
+  useEffect(() => {
+    if (searchBusy || !result?.projects.length) return;
+    // Warm a small number of files lists before the player needs them.
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      for (const project of result.projects.slice(0, 3)) {
+        if (!active) return;
+        if (canLoadProject(project)) await loadFirstVersionPage(projectVersionQuery(projectSelection(project))).catch(() => {});
+      }
+    }, 220);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [result, searchBusy, payload, s.selected]);
+  function prefetchProject(project) {
+    if (!canLoadProject(project)) return;
+    clearTimeout(projectPrefetch.current);
+    const serial = request.current;
+    const query = projectVersionQuery(projectSelection(project));
     projectPrefetch.current = setTimeout(() => {
       if (serial !== request.current) return;
       prefetchGalleryImage(project.gallery?.[0]);
-      void versionCatalog.get(query).then(({ versions }) => {
+      void loadFirstVersionPage(query).then(({ versions }) => {
         if (serial !== request.current || !query.id || ["modpacks", "worlds"].includes(query.kind)) return;
         const selected = versions.find((version) => version.id === preferredVersion(versions));
         if (selected && selected.compatible !== false && !selected.webOnly)
           return requirementsCatalog.get(requirementsQuery(query, selected.id));
       }).catch(() => {});
     }, 80);
+  }
+  async function openProject(project) {
+    const selection = projectSelection(project);
+    const opening = ++versionOpening.current;
+    E("");
+    if (!canLoadProject(project)) {
+      setOpeningProject(null);
+      VP(selection);
+      return;
+    }
+    const query = projectVersionQuery(selection);
+    const cached = versionCatalog.peek(query);
+    if (cached && (!cached.refresh || cached.versions.length)) {
+      setOpeningProject(null);
+      VP({ ...selection, initialVersions: cached });
+      return;
+    }
+    setOpeningProject(project);
+    try {
+      const initialVersions = await loadFirstVersionPage(query);
+      if (opening === versionOpening.current) VP({ ...selection, initialVersions });
+    } catch (error) {
+      if (opening === versionOpening.current) E(String(error).replace(/^Error: /, ""));
+    } finally {
+      if (opening === versionOpening.current) setOpeningProject(null);
+    }
   }
   function refresh(force = false) {
     if (!desktop) return;
@@ -313,7 +362,7 @@ export function Download() {
       .querySelector(".download-main")
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  async function installProject(selection, versionId, world) {
+  async function installProject(selection, versionId, world, options) {
     const { project: p, category, targetId, game, loader } = selection;
     const projectSource =
       p.source === "curseforge"
@@ -368,6 +417,7 @@ export function Download() {
         curseforgeKey: s.settings.curseforgeKey,
         world,
         manualDependencies: true,
+        ignoreUnavailableDependencies: options?.ignoreUnavailableDependencies || undefined,
       });
     } catch (e) {
       if (category !== "地图") throw e;
@@ -413,6 +463,7 @@ export function Download() {
           gameFilter={versionProject.game}
           loaderFilter={versionProject.loader}
           exactVersion={versionProject.exactVersion}
+          initialVersions={versionProject.initialVersions}
           snapshot={versionProject.snapshot}
           world={versionProject.world}
           parentName={versionProject.parent && localizeProject(versionProject.parent.project).name}
@@ -439,6 +490,7 @@ export function Download() {
                           targetId: id,
                           game: instance.version,
                           snapshot: undefined,
+                          initialVersions: undefined,
                         },
                     );
                   }}
@@ -453,19 +505,19 @@ export function Download() {
             VP(null);
             selectKind("投影");
           }}
-          install={async (version) => {
+          install={async (version, options) => {
             const selection = versionProject;
             if (selection.category === "数据包" && !selection.world) {
-              DP({ ...selection, version });
+              DP({ ...selection, version, options });
               VP(null);
               return;
             }
             if (!selection.parent && !selection.world) {
               VP(null);
-              void installProject(selection, version).catch((error) => E(String(error).replace(/^Error: /, "")));
+              void installProject(selection, version, undefined, options).catch((error) => E(String(error).replace(/^Error: /, "")));
               return;
             }
-            await installProject(selection, version, selection.world);
+            await installProject(selection, version, selection.world, options);
             VP(selection.parent ?? null);
           }}
         />
@@ -487,7 +539,7 @@ export function Download() {
           install={async (world) => {
             if (dataProject.chooseOnly) VP({ ...dataProject, world });
             else {
-              await installProject(dataProject, dataProject.version, world);
+              await installProject(dataProject, dataProject.version, world, dataProject.options);
               VP(dataProject.parent ?? null);
             }
             DP(null);
@@ -833,12 +885,7 @@ export function Download() {
                         />
                         <div className="project-copy">
                           <div className="project-title-line">
-                            <h3>
-                              {localized.name}
-                              {localized.originalName && (
-                                <small>｜{localized.originalName}</small>
-                              )}
-                            </h3>
+                            <h3>{localized.name}</h3>
                             <Badge
                               tone={p.source === "curseforge" ? "warn" : "ok"}
                             >
@@ -881,17 +928,10 @@ export function Download() {
                           </div>
                         </div>
                         <Button
+                          busy={openingProject?.project_id === p.project_id && openingProject?.source === p.source}
                           onFocus={() => prefetchProject(p)}
                           onBlur={() => clearTimeout(projectPrefetch.current)}
-                          onClick={() => {
-                            VP({
-                              project: p,
-                              category: kind,
-                              targetId: s.selected,
-                              game: gameFilter,
-                              loader: loaderFilter,
-                            });
-                          }}
+                          onClick={() => void openProject(p)}
                         >
                           安装
                         </Button>

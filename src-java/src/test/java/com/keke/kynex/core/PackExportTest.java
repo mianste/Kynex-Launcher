@@ -1,16 +1,24 @@
 package com.keke.kynex.core;
 
+import com.google.gson.JsonObject;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -81,6 +89,44 @@ class PackExportTest {
         var download = new GameDownloads();
         var inspected = new PackInstaller(download, network, new ResourceCatalog(network), new MinecraftInstaller(download)).inspect(result);
         assertEquals("modrinth", inspected.get("format").getAsString());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"mrpack,jpeg,jpg", "curseforge,webp,webp", "universal,jpeg,jpg", "multimc,webp,webp", "kynex,png,png", "kynex,webp,webp"})
+    void roundTripsCustomInstanceIcons(String format, String imageFormat, String extension) throws Exception {
+        Path game = Files.createDirectory(temp.toRealPath().resolve("game"));
+        Path instance = Files.createDirectories(game.resolve("instances/source"));
+        var config = WorkshopPlans.json("id", "source", "name", "图标测试", "version", MinecraftInstallerTest.ID,
+            "loader", "vanilla", "settings", WorkshopPlans.json("isolation", "all"),
+            "packIcon", "data:image/png;base64," + Base64.getEncoder().encodeToString(image("png")));
+        JsonFiles.write(instance.resolve("kxl.json"), config);
+        byte[] bytes = image(imageFormat);
+        String mime = "image/" + imageFormat;
+        var saved = LocalGameFiles.saveIcon(game, WorkshopPlans.json("id", "source", "mime", mime,
+            "base64", Base64.getEncoder().encodeToString(bytes)));
+        Path archive = temp.resolve(format.equals("mrpack") ? "icon-test.mrpack" : "icon-test.zip");
+        var request = WorkshopPlans.json("id", "source", "path", archive.toString(), "format", format,
+            "include", java.util.List.of("mods"), "bundleResources", true);
+        var network = new CatalogNetwork();
+        var progress = new MinecraftInstaller.Progress() {};
+        new PackExport(network).export(game, game, request, progress);
+        try (var zip = new ZipFile(archive.toFile()); var icon = zip.getInputStream(zip.getEntry("icon." + extension))) {
+            assertArrayEquals(bytes, icon.readAllBytes());
+        }
+        var downloads = new MinecraftInstallerTest.Fixture().downloads;
+        var installer = new PackInstaller(downloads, network, new ResourceCatalog(network), new MinecraftInstaller(downloads));
+        var installed = installer.local(game, archive, new JsonObject(), false, progress);
+        Path imported = Path.of(installed.get("path").getAsString());
+        assertEquals(saved.get("icon"), LocalGameFiles.configuration(imported).get("icon"));
+    }
+
+    private static byte[] image(String format) throws IOException {
+        if (format.equals("webp")) {
+            return Base64.getDecoder().decode("UklGRh4AAABXRUJQVlA4TBEAAAAvAUAAAAfQtD7UqP+BiOh/AAA=");
+        }
+        var bytes = new ByteArrayOutputStream();
+        assertTrue(ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), format, bytes));
+        return bytes.toByteArray();
     }
 
     private static void write(Path folder, String name, String content) throws Exception {

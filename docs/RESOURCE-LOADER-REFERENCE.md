@@ -1,11 +1,5 @@
 # 资源列表与签名安装器修复
 
-参考源码在 2026-11-08 获取，仅用于阅读实现思路；未把外部项目代码或二进制打进启动器。
-
-- PCL，提交 `93ede5d9e638c99fcec853a9ba1eecd91ceee7f5`：[ResourceSearcher.vb](https://github.com/Meloong-Git/PCL/blob/93ede5d9e638c99fcec853a9ba1eecd91ceee7f5/Plain%20Craft%20Launcher%202/Modules/Resource/ResourceSearcher.vb)。参考分类筛选、多个来源并发获取、保留已获取结果与翻页状态的做法。
-- HMCL，提交 `a11873f4a2c20c822152494f8d285549a8c4d943`：[ModrinthRemoteAddonRepository.java](https://github.com/HMCL-dev/HMCL/blob/a11873f4a2c20c822152494f8d285549a8c4d943/HMCLCore/src/main/java/org/jackhuang/hmcl/addon/repository/ModrinthRemoteAddonRepository.java)，[ForgeNewInstallTask.java](https://github.com/HMCL-dev/HMCL/blob/a11873f4a2c20c822152494f8d285549a8c4d943/HMCLCore/src/main/java/org/jackhuang/hmcl/download/forge/ForgeNewInstallTask.java)。参考独立执行处理器、下载映射时复用校验缓存、隔离原版客户端副本，以及检查生成文件的做法。
-- 实际反馈：[Kynex Launcher 问题 #1](https://github.com/mianste/Kynex-Launcher/issues/1)。用户随后提供了《超限征伐1.3.zip》和《潮汐界锚 1.11 地牢远征.mrpack》两个原包，均已在隔离目录完成真实导入。
-
 ## 本项目实现
 
 资源页按来源复用内存缓存，合并相同的在途请求；服务端同一缓存项加锁合并并发读取，手动刷新跳过旧缓存。英文查询和内置中文别名不再等待完整名称索引。每个来源返回后立即展示，并独立预取下一页；慢来源只追加新条目，保持已展示项目及安装目标不变。全部来源模式展示双方本页的去重结果，页数取两个来源页数的最大值。
@@ -36,7 +30,6 @@
 
 ## v1.3.3 本地资源加载
 
-参考 PCL 官方 [LocalResourceLoaders.vb](https://github.com/Hex-Dragon/PCL2/blob/main/Plain%20Craft%20Launcher%202/Modules/Resource/LocalResourceLoaders.vb) 的列表与后续信息分开加载方式，以及 [LocalResourceFile.vb](https://github.com/Hex-Dragon/PCL2/blob/main/Plain%20Craft%20Launcher%202/Modules/Resource/LocalResourceFile.vb) 的本地文件处理。仅参考流程，未复制代码。
 
 本项目独立实现基础列表、后台详细信息、路径/长度/高精度修改时间缓存、两线程读取池和页面请求合并。缓存不用于替代安装下载的签名或哈希校验。
 

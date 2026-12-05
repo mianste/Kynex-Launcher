@@ -1,3 +1,9 @@
+# v2.3.8
+
+- 更新了新功能，修复了bug。喝了口水，精神状态良好
+
+[下载 v2.3.8](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.3.8)
+
 # v2.3.7
 
 - 更新了新功能，修复了bug。凌晨三点还在打磨下拉动效和滚动条，已经彻底清醒了

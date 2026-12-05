@@ -41,7 +41,6 @@ final class LocalResources {
     private record Cached(long size, java.nio.file.attribute.FileTime modified, Metadata info) {}
     private record Metadata(Set<String> ids, Set<String> required, Set<String> breaks, String version, String icon) {}
 
-    @FunctionalInterface interface Recycler { boolean recycle(Path file) throws IOException; }
 
     synchronized JsonArray importResources(Path root, Path dataRoot, JsonObject request, boolean paths) throws IOException {
         String kind = required(request, "kind");
@@ -114,7 +113,7 @@ final class LocalResources {
         return result;
     }
 
-    synchronized JsonObject remove(Path root, Path dataRoot, JsonObject request, Recycler trash) throws IOException {
+    synchronized JsonObject remove(Path root, Path dataRoot, JsonObject request) throws IOException {
         String kind = required(request, "kind");
         if (!WRITABLE.contains(kind)) throw new IOException("此分类不支持删除资源");
         Path dir = LocalGameFiles.resourceDirectory(root, dataRoot, request);
@@ -149,9 +148,7 @@ final class LocalResources {
         for (var entry : selected.entrySet()) {
             Path path = entry.getValue();
             try {
-                if (!path.equals(path.toRealPath()) || !trash.recycle(path) || Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
-                    throw new IOException("无法移动到回收站，文件可能正在使用");
-                }
+                GameFiles.deletePermanently(path);
                 deleted.add(entry.getKey());
             } catch (IOException error) {
                 var failure = new JsonObject();

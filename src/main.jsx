@@ -4,6 +4,7 @@ import { App } from "./app/App";
 import { api, desktop } from "./lib/bridge";
 import "./tokens.css";
 import "./styles.css";
+import "./features/library/instanceList.css";
 import "./motion.css";
 import "./features/skin/wardrobe.css";
 import "./acrylic.css";

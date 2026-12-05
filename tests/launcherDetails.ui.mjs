@@ -76,7 +76,41 @@ try {
   await page.getByRole("button", { name: "更多启动选项", exact: true }).click();
   await page.getByRole("button", { name: /版本选择/ }).click();
   const versions = page.getByRole("dialog", { name: "选择版本", exact: true });
-  await versions.getByRole("button", { name: /第三个实例/ }).click();
+  const thirdManagement = versions.getByRole("button", { name: "第三个实例 版本管理", exact: true });
+  await thirdManagement.waitFor();
+  await page.screenshot({ path: output + "/version-picker.png", animations: "disabled" });
+  await thirdManagement.click();
+  await page.locator(".detail-head h1").filter({ hasText: "第三个实例" }).waitFor();
+  await page.getByRole("tab", { name: "概览", selected: true }).waitFor();
+  await page.getByRole("heading", { name: "实例信息", exact: true }).waitFor();
+  assert.equal(await state(), "third");
+  const detailTabs = page.locator(".page-content").getByRole("tablist");
+  for (const holiday of [undefined, "midautumn"]) {
+    await page.evaluate((holiday) => {
+      if (holiday) document.documentElement.dataset.holiday = holiday;
+      else delete document.documentElement.dataset.holiday;
+    }, holiday);
+    for (const name of ["数据包", "设置", "概览"]) {
+      await detailTabs.getByRole("tab", { name, exact: true }).click();
+      const active = detailTabs.getByRole("tab", { selected: true });
+      assert.equal(await active.count(), 1);
+      assert.equal(await active.textContent(), name);
+      assert.equal(await detailTabs.locator(".kxl-tab-pill").count(), 0);
+      assert.doesNotMatch(await active.evaluate((tab) => getComputedStyle(tab).boxShadow), /inset/);
+    }
+  }
+  await page.screenshot({ path: output + "/instance-overview.png", animations: "disabled" });
+  await detailTabs.getByRole("tab", { name: "设置", exact: true }).click();
+  const editSettings = page.getByRole("button", { name: "编辑版本设置", exact: true });
+  await editSettings.waitFor();
+  await editSettings.click();
+  const settings = page.getByRole("dialog", { name: "版本设置 · 第三个实例", exact: true });
+  await settings.waitFor();
+  await settings.getByRole("button", { name: "取消", exact: true }).click();
+  await page.evaluate(async () => (await import("/src/store/index.js")).useStore.getState().setPage("home"));
+  await page.getByRole("button", { name: "更多启动选项", exact: true }).click();
+  await page.getByRole("button", { name: /版本选择/ }).click();
+  await versions.locator(".version-option-select", { hasText: "第二个实例" }).click();
   await versions
     .getByRole("button", { name: "使用此版本", exact: true })
     .click();
@@ -84,21 +118,25 @@ try {
   await page.waitForFunction(() =>
     document
       .querySelector(".home-launch-button")
-      ?.textContent.includes("第三个实例"),
+      ?.textContent.includes("第二个实例"),
   );
-  assert.equal(await state(), "third");
+  assert.equal(await state(), "second");
   await page.evaluate(async () =>
     (await import("/src/store/index.js")).useStore
       .getState()
       .setPage("library"),
   );
-  await page.locator(".instance-card").nth(2).waitFor();
+  await page.locator(".instance-list-row").nth(2).waitFor();
+  assert.ok(await page.locator(".instance-list-group summary", { hasText: "模组版本" }).isVisible());
+  await page.getByRole("button", { name: "存档", exact: true }).click();
   await page.waitForFunction(
     () =>
       window.calls.filter(
         (c) => c.action === "resources" && c.payload?.kind === "saves",
       ).length >= 3,
   );
+  await page.getByRole("button", { name: "全部", exact: true }).click();
+  await page.locator(".instance-list-open", { hasText: "第三个实例" }).hover();
   await page.waitForFunction(() =>
     window.calls.some(
       (c) =>
@@ -123,11 +161,11 @@ try {
     window.calls = [];
   });
   const unchanged = page
-    .locator(".instance-card")
+    .locator(".instance-list-row")
     .filter({
-      has: page.locator(".instance-title", { hasText: "Fabric 测试实例" }),
+      has: page.locator(".instance-list-open", { hasText: "Fabric 测试实例" }),
     })
-    .locator(".instance-cover img");
+    .locator(".instance-list-icon");
   const previousSrc = await unchanged.getAttribute("src");
   await page
     .getByRole("button", { name: "更换 第二个实例 图标", exact: true })
@@ -176,15 +214,14 @@ try {
     false,
     "更换图标不应重新扫描其他实例的存档",
   );
-  for (const image of await page.locator(".instance-cover > img").all()) {
+  for (const image of await page.locator(".instance-list-icon").all()) {
     const bounds = await image.evaluate((img) => ({
       image: img.getBoundingClientRect().toJSON(),
-      parent: img.parentElement.getBoundingClientRect().toJSON(),
       fit: getComputedStyle(img).objectFit,
     }));
-    assert.equal(bounds.fit, "cover");
-    assert.ok(Math.abs(bounds.image.width - bounds.parent.width) < 2);
-    assert.ok(Math.abs(bounds.image.height - bounds.parent.height) < 2);
+    assert.equal(bounds.fit, "contain");
+    assert.ok(Math.abs(bounds.image.width - 36) < 2);
+    assert.ok(Math.abs(bounds.image.height - 36) < 2);
   }
   assert.equal(
     await page.locator(".app").evaluate((app) => app.scrollTop),
@@ -266,9 +303,9 @@ try {
       }, png.toString("base64"));
       assert.deepEqual(details.corners, [0, 0, 0, 0]);
       assert.ok(details.partial > 8, "圆角应有抗锯齿过渡");
-      assert.equal(details.clip, "none");
-      assert.equal(details.mask, "none");
-      assert.equal(details.border, "solid");
+      assert.match(details.clip, /^inset\(0px round /);
+      assert.match(details.mask, /^linear-gradient\(/);
+      assert.equal(details.border, "none");
       assert.equal(details.after, "none");
       cornerChecks.push({ scale, theme, ...details });
       if (scale === 2 && theme === "light")

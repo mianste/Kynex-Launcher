@@ -92,7 +92,7 @@ final class ResourceVersions {
                 network.rememberVersion(source, exact, entry);
                 var row = curseRow(entry, game, loader, kind, is(request.get("webOnly"), true));
                 if (showDependencies) attachDependencies(List.of(row),
-                    Map.of(exact, ProjectInstaller.requiredDependencies(entry, true)), source, request);
+                    Map.of(exact, ProjectInstaller.requiredDependencies(entry, true)), source, request, kind);
                 return response(List.of(row), paged, null, 1L, false);
             }
             var parameters = new LinkedHashMap<String, String>();
@@ -185,7 +185,7 @@ final class ResourceVersions {
                 }
             }
         }
-        if (showDependencies) attachDependencies(rows, dependencies, source, request);
+        if (showDependencies) attachDependencies(rows, dependencies, source, request, kind);
         var reply = response(rows, paged, next, total, stale);
         if (paged && refresh) {
             reply.getAsJsonObject().remove("warning");
@@ -195,14 +195,14 @@ final class ResourceVersions {
     }
 
     private void attachDependencies(List<JsonObject> rows, Map<String, List<ProjectInstaller.Wanted>> dependencies,
-                                    String source, JsonObject request) throws InterruptedException {
+                                    String source, JsonObject request, String kind) throws InterruptedException {
         String cacheKey = source + "-project";
         var wantedIds = rows.stream().filter(row -> is(row.get("compatible"), true))
             .flatMap(row -> dependencies.getOrDefault(text(row, "id", ""), List.of()).stream())
             .map(ProjectInstaller.Wanted::project)
             .filter(project -> project.matches(source.equals("curseforge") ? "[0-9]{1,18}" : "[A-Za-z0-9_-]{1,120}"))
             .distinct().filter(project -> network.version(cacheKey, project) == null).limit(12).toList();
-        if (!wantedIds.isEmpty() && dependencyLookups.tryAcquire()) {
+        if (!Set.of("resourcepacks", "shaderpacks").contains(kind) && !wantedIds.isEmpty() && dependencyLookups.tryAcquire()) {
             var batch = wantedIds.stream().filter(id -> pendingDependencyProjects.add(cacheKey + ":" + id)).toList();
             if (batch.isEmpty()) dependencyLookups.release();
             else finishDependencyLookup(source, cacheKey, batch, request);

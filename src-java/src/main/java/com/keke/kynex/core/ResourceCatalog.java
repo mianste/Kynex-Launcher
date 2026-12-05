@@ -176,7 +176,7 @@ final class ResourceCatalog {
         if (!game.isEmpty()) facets.add(List.of("versions:" + game));
         if (!loader.isEmpty() && (kind.equals("mod") || kind.equals("modpack"))) facets.add(List.of("categories:" + loader));
         if (tag.contains("/")) facets.add(List.of("categories:" + tag.substring(tag.indexOf('/') + 1)));
-        String endpoint = CatalogNetwork.url(MODRINTH + "/search", Map.of("query", query, "index", "downloads",
+        String endpoint = CatalogNetwork.url(MODRINTH + "/search", Map.of("query", query, "index", query.isEmpty() ? "downloads" : "relevance",
             "facets", JsonFiles.JSON.toJson(facets), "offset", Integer.toString(page * 30), "limit", "30"));
         var response = object(readSearch(endpoint, "", interactive, retry));
         var hits = new JsonArray();
@@ -429,7 +429,7 @@ final class ResourceCatalog {
     private static String key(JsonObject request) throws IOException {
         var value = new JsonObject();
         for (String field : List.of("game", "kind", "loader", "page", "query", "queryPolicy", "source", "tag")) {
-            if (field.equals("queryPolicy")) value.addProperty(field, 6);
+            if (field.equals("queryPolicy")) value.addProperty(field, 7);
             else value.add(field, request.has(field) ? request.get(field) : JsonNull.INSTANCE);
         }
         try {

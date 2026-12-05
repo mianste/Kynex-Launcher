@@ -1,38 +1,48 @@
-.pcl-resource-page {
+.instance-resource-page {
   --resource-panel: var(--glass);
   padding-bottom: 12px;
 }
-.app .pcl-resource-page .section-tools {
+.app .instance-resource-page .section-tools {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 14px;
   margin: 16px 0 14px;
 }
-.app .pcl-resource-page .search {
+.app .instance-resource-page .search {
   width: 100%; max-width: none;
   background: var(--resource-panel);
   border-radius: 5px; box-shadow: none;
 }
 .resource-management-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.pcl-resource-page .resource-management-actions { padding: 14px 16px; background: var(--resource-panel); border-radius: 5px; backdrop-filter: blur(var(--ui-blur)); -webkit-backdrop-filter: blur(var(--ui-blur)); }
-.app .pcl-resource-page .resource-management-actions .btn {
+.instance-resource-page .resource-management-actions { padding: 14px 16px; background: var(--resource-panel); border-radius: 5px; backdrop-filter: blur(var(--ui-blur)); -webkit-backdrop-filter: blur(var(--ui-blur)); }
+.app .instance-resource-page .resource-management-actions .btn {
   min-width: 108px; border-radius: 4px; border: 1px solid var(--line);
   box-shadow: none; padding: 8px 16px; background: transparent;
 }
-.app .pcl-resource-page .resource-management-actions .btn:first-child { color: var(--accent); border-color: var(--accent); }
-.app .pcl-resource-page .resource-management-actions.schematic-actions > .btn {
+.app .instance-resource-page .resource-management-actions .btn:first-child { color: var(--accent); border-color: var(--accent); }
+.app .instance-resource-page .resource-management-actions.schematic-actions > .btn {
   border-radius: 999px;
 }
-.app .pcl-resource-page .mod-update-manager,
-.app .pcl-resource-page > .resource-list { padding: 4px 14px 12px; background: var(--resource-panel); border-radius: 5px; backdrop-filter: blur(var(--ui-blur)); -webkit-backdrop-filter: blur(var(--ui-blur)); }
-.app .pcl-resource-page .mod-update-filters { padding-bottom: 8px; border: 0; gap: 4px; }
-.app .pcl-resource-page .mod-update-filters .chip { padding: 4px 10px; box-shadow: none; background: transparent; border-color: transparent; }
-.app .pcl-resource-page .mod-update-filters .chip.on { color: var(--on-accent); background: var(--accent) !important; }
-.app .pcl-resource-page .resource-list { gap: 2px; }
-.app .pcl-resource-page .mod-update-manager .resource-list { background: transparent; }
-.pcl-resource-page .resource-list { user-select: none; }
-.pcl-resource-page[data-selecting="true"] .resource-selection-bar { visibility: hidden; }
+.app .instance-resource-page .mod-update-manager,
+.app .instance-resource-page > .resource-list { padding: 4px 14px 12px; background: var(--resource-panel); border-radius: 5px; backdrop-filter: blur(var(--ui-blur)); -webkit-backdrop-filter: blur(var(--ui-blur)); }
+.app .instance-resource-page .mod-update-filters { padding-bottom: 8px; border: 0; gap: 4px; }
+.app .instance-resource-page .mod-update-filters .chip {
+  padding: 4px 10px;
+  box-shadow: none;
+  color: var(--text);
+  border-color: var(--line);
+}
+.app .instance-resource-page .mod-update-filters[data-fixed-ink] > .chip:not(.on) { background: var(--surface) !important; }
+.app .instance-resource-page .mod-update-filters[data-fixed-ink] > .chip:not(.on):hover { background: var(--elev) !important; }
+.app .instance-resource-page .mod-update-filters[data-fixed-ink] > .chip.on {
+  background: var(--resource-filter-selected) !important;
+  border-color: var(--accent-mid);
+}
+.app .instance-resource-page .resource-list { gap: 2px; }
+.app .instance-resource-page .mod-update-manager .resource-list { background: transparent; }
+.instance-resource-page .resource-list { user-select: none; }
+.instance-resource-page[data-selecting="true"] .resource-selection-bar { visibility: hidden; }
 .resource-drag-count {
   position: fixed;
   bottom: 58px;
@@ -50,13 +60,13 @@
   visibility: hidden;
   transition: transform 130ms var(--motion-ease), opacity 130ms ease-out, visibility 0s 130ms;
 }
-.pcl-resource-page[data-selecting="true"] .resource-drag-count {
+.instance-resource-page[data-selecting="true"] .resource-drag-count {
   opacity: 1;
   visibility: visible;
   transform: translate(-50%, 0) scale(1);
   transition-delay: 0s;
 }
-:root[data-theme] .app .pcl-resource-page .resource-list .resource-row {
+:root[data-theme] .app .instance-resource-page .resource-list .resource-row {
   position: relative;
   isolation: isolate;
   min-height: 56px; margin: 0; padding: 6px; gap: 10px;
@@ -64,10 +74,10 @@
   box-shadow: none; background: transparent; cursor: pointer;
   backdrop-filter: none; -webkit-backdrop-filter: none;
 }
-:root[data-theme] .app .pcl-resource-page:not([data-selecting]) .resource-list .resource-row:hover {
+:root[data-theme] .app .instance-resource-page:not([data-selecting]) .resource-list .resource-row:hover {
   background: color-mix(in srgb, var(--accent) calc(var(--ui-alpha) * 0.06), transparent);
 }
-.pcl-resource-page .resource-row::before {
+.instance-resource-page .resource-row::before {
   content: "";
   position: absolute;
   inset: -1px;
@@ -81,25 +91,25 @@
   transform-origin: left center;
   transition: opacity 110ms ease-out, transform 140ms var(--motion-ease);
 }
-.pcl-resource-page .resource-row.selected::before {
+.instance-resource-page .resource-row.selected::before {
   opacity: 1;
   transform: scaleX(1);
 }
-.app .pcl-resource-page .resource-selection-content { display:flex; align-items:center; gap:10px; flex:1; min-width:0; border:0; background:none; padding:0; color:inherit; font:inherit; box-shadow:none; text-align:left; cursor:pointer; }
-.app .pcl-resource-page .resource-selection-content:active { transform: none; }
-:root[data-theme] .app .pcl-resource-page .resource-selection-content[aria-pressed="true"] { background: transparent !important; }
-.pcl-resource-page[data-selecting="true"] .resource-list :is(.resource-row, .resource-selection-content) { cursor: crosshair; }
+.app .instance-resource-page .resource-selection-content { display:flex; align-items:center; gap:10px; flex:1; min-width:0; border:0; background:none; padding:0; color:inherit; font:inherit; box-shadow:none; text-align:left; cursor:pointer; }
+.app .instance-resource-page .resource-selection-content:active { transform: none; }
+:root[data-theme] .app .instance-resource-page .resource-selection-content[aria-pressed="true"] { background: transparent !important; }
+.instance-resource-page[data-selecting="true"] .resource-list :is(.resource-row, .resource-selection-content) { cursor: crosshair; }
 @media (prefers-reduced-motion: reduce) {
-  .pcl-resource-page .resource-row::before,
-  .pcl-resource-page .resource-drag-count {
+  .instance-resource-page .resource-row::before,
+  .instance-resource-page .resource-drag-count {
     transform: none;
     transition: none;
   }
-  .pcl-resource-page .resource-drag-count,
-  .pcl-resource-page[data-selecting="true"] .resource-drag-count { transform: translateX(-50%); }
+  .instance-resource-page .resource-drag-count,
+  .instance-resource-page[data-selecting="true"] .resource-drag-count { transform: translateX(-50%); }
 }
 .resource-selection-content:focus-visible { outline: none;  border-radius:4px; }
-.app .pcl-resource-page .resource-monogram { width: 34px; height: 34px; border-radius: 4px; }
+.app .instance-resource-page .resource-monogram { width: 34px; height: 34px; border-radius: 4px; }
 .resource-mark {
   color: var(--text);
   font-weight: 700;
@@ -124,26 +134,26 @@
   object-fit: cover;
 }
 .save-resource-list .resource-selection-content .grow { min-width: 0; overflow-wrap: anywhere; }
-.pcl-resource-page .resource-row .grow { min-width: 0; }
-.pcl-resource-page .resource-row { content-visibility: auto; contain-intrinsic-size: auto 72px; }
-.pcl-resource-page .resource-row .grow > b,
-.pcl-resource-page .resource-row .grow > small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pcl-resource-page .resource-row .grow > b { font-size: 13px; font-weight: 500; }
-.pcl-resource-page .resource-row .grow > small { font-size: 11px; margin: 0; }
+.instance-resource-page .resource-row .grow { min-width: 0; }
+.instance-resource-page .resource-row { content-visibility: auto; contain-intrinsic-size: auto 72px; }
+.instance-resource-page .resource-row .grow > b,
+.instance-resource-page .resource-row .grow > small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.instance-resource-page .resource-row .grow > b { font-size: 13px; font-weight: 500; }
+.instance-resource-page .resource-row .grow > small { font-size: 11px; margin: 0; }
 .resource-row-actions { display: flex; align-items: center; gap: 4px; flex: none; }
-.app .pcl-resource-page .resource-row-actions .btn,
-.app .pcl-resource-page .mod-row-state .btn {
+.app .instance-resource-page .resource-row-actions .btn,
+.app .instance-resource-page .mod-row-state .btn {
   color: var(--accent); border: 0; box-shadow: none; background: transparent;
   border-radius: 4px; padding: 6px; min-width: 28px; min-height: 28px;
 }
-.app .pcl-resource-page .resource-row-actions .btn:hover { background: var(--accent-low); }
+.app .instance-resource-page .resource-row-actions .btn:hover { background: var(--accent-low); }
 .app .resource-delete-button:hover { color: var(--bad); }
-.pcl-resource-page .resource-selection-bar {
+.instance-resource-page .resource-selection-bar {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 58px; z-index: 20; display: flex; align-items: center; justify-content: center;
   gap: 16px; width: max-content; max-width: calc(100% - 48px); margin: 0; padding: 10px 16px;
   background: var(--glass); border: 1px solid var(--line); border-radius: 6px;
 }
-.pcl-resource-page.has-selection { padding-bottom: 90px; }
+.instance-resource-page.has-selection { padding-bottom: 90px; }
 .app .loader-grid button:disabled { opacity: 0.48 !important; cursor: not-allowed; filter: grayscale(1) !important; }
 .loader-grid .loader-availability { color: var(--text2); font-size: 11px; margin-top: 3px; }
 .loader-query-retry { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; font-size: 12px; }

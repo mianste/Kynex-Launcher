@@ -5,6 +5,7 @@ import {
   Copy,
   FolderOpen,
   Globe,
+  Settings,
   ShieldCheck,
   Settings2,
 } from "lucide-react";
@@ -88,6 +89,7 @@ function Versions() {
   const s = useStore();
   const [q, Q] = useState("");
   const [selected, S] = useState(s.selected);
+  const shown = s.instances.filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <Modal
       title="选择版本"
@@ -96,7 +98,7 @@ function Versions() {
           <Button onClick={s.hide}>取消</Button>
           <Button
             primary
-            disabled={!selected}
+            disabled={!s.instances.some((i) => i.id === selected)}
             onClick={() => {
               useStore.setState({ selected });
               s.hide();
@@ -109,24 +111,38 @@ function Versions() {
     >
       <SearchInput value={q} onChange={Q} placeholder="搜索实例名称" />
       <div className="version-options">
-        {s.instances
-          .filter((i) => i.name.toLowerCase().includes(q.toLowerCase()))
-          .map((i) => (
+        {shown.map((i) => (
+          <div className={`version-option${i.id === selected ? " on" : ""}`} key={i.id}>
             <button
-              key={i.id}
-              className={i.id === selected ? "on" : ""}
+              className="version-option-select"
+              aria-pressed={i.id === selected}
               onClick={() => S(i.id)}
             >
               <InstanceIcon instance={i} className="instance-picker-icon" />
               <div className="grow">
                 <b>{i.name}</b>
                 <small className="mono">
-                  {i.version} · {i.loader}
+                  {i.version} · {loaderLabels[i.loader] ?? i.loader}
                 </small>
               </div>
               {i.id === selected && <Check size={18} />}
             </button>
-          ))}
+            <Button
+              className="version-option-settings"
+              title="打开版本管理"
+              aria-label={`${i.name} 版本管理`}
+              onClick={() => {
+                useStore.setState({ selected: i.id });
+                s.setPage("instance");
+                requestGuideSection("instance", "概览");
+                s.hide();
+              }}
+            >
+              <Settings size={16} />
+            </Button>
+          </div>
+        ))}
+        {!!s.instances.length && !shown.length && <Empty title="没有匹配的版本" />}
         {!s.instances.length && (
           <Empty title="先安装一个版本">
             <Button
@@ -1105,7 +1121,7 @@ function RemoveInstance({ id }) {
             disabled={busy || !instance}
             onClick={remove}
           >
-            {instance?.externalVersion ? "移除版本" : "删除版本"}
+            {instance?.externalVersion ? "移除版本" : "永久删除"}
           </Button>
         </>
       }
@@ -1115,8 +1131,8 @@ function RemoveInstance({ id }) {
           `从列表中移除 ${instance.name}，原游戏目录中的版本、存档和模组会保留。`
         ) : (
           <>
-            删除 {instance?.name ?? "这个版本"} 的整个实例目录，包括其中的
-            Mod、资源包、存档和配置，并将它移到 Windows 回收站。自定义运行目录中的文件会保留。
+            永久删除 {instance?.name ?? "这个版本"} 的整个实例目录，包括其中的
+            Mod、资源包、存档和配置，不会放入回收站，删除后无法恢复。自定义运行目录中的文件会保留。
           </>
         )}
       </p>

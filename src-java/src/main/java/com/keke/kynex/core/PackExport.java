@@ -59,6 +59,7 @@ final class PackExport {
     private record Group(String id, String label, String description, boolean initial, String parent, List<String> roots, boolean expand) {}
     private record Snapshot(Path path, long size, java.nio.file.attribute.FileTime modified) {}
     private record Remote(String relative, String sha, long size) {}
+    private record Icon(String filename, String mime, byte[] bytes) {}
 
     PackExport(CatalogNetwork network) { this.network = network; }
 
@@ -118,8 +119,8 @@ final class PackExport {
             try (var zip = new ZipOutputStream(Files.newOutputStream(staging))) {
                 var image = icon(LocalGameFiles.configuration(instance));
                 if (image != null) {
-                    info.addProperty("packIcon", "data:image/png;base64," + Base64.getEncoder().encodeToString(image));
-                    entry(zip, "icon.png", image);
+                    info.addProperty("packIcon", "data:" + image.mime() + ";base64," + Base64.getEncoder().encodeToString(image.bytes()));
+                    entry(zip, image.filename(), image.bytes());
                 }
                 String prefix = manifest(zip, format, info, online);
                 int done = 0;
@@ -323,14 +324,17 @@ final class PackExport {
         return result;
     }
 
-    private static byte[] icon(JsonObject source) {
+    private static Icon icon(JsonObject source) {
         for (String member : List.of("icon", "packIcon", "packLogo")) {
             String image = text(source, member, "");
             int split = image.indexOf(',');
             if (!image.startsWith("data:image/") || split < 0 || image.length() > 3 * 1024 * 1024) continue;
             try {
-                byte[] png = Base64.getDecoder().decode(image.substring(split + 1));
-                if ("image/png".equals(ArtworkCache.mime(png))) return png;
+                byte[] bytes = Base64.getDecoder().decode(image.substring(split + 1));
+                if (bytes.length > PackArtwork.LIMIT) continue;
+                String mime = ArtworkCache.mime(bytes);
+                String filename = mime == null ? null : PackArtwork.ARCHIVE_ICONS.get(mime);
+                if (filename != null) return new Icon(filename, mime, bytes);
             } catch (IllegalArgumentException ignored) { /* Ignore a malformed icon. */ }
         }
         return null;

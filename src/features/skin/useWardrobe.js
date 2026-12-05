@@ -1,4 +1,3 @@
-/** Try-on/equipped separation informed by Amethyst SkinsPage.tsx (MIT, 3aiya) and XMCL UserSkin.vue (MIT, ci010). See docs/SKIN-REFERENCE.md. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../../store";
 import { api, desktop } from "../../lib/bridge";

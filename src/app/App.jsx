@@ -703,7 +703,7 @@ export function App() {
   const openDownloads = () => TasksOpen(true);
   const screen = {
     home: <Home />,
-    library: <Library />,
+    library: <Library importPack={importPack} />,
     instance: <InstanceDetail />,
     discover: <Discover />,
     workshop: <AgentPanel />,
