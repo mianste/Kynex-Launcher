@@ -55,12 +55,15 @@ export function AccountAvatar({ account }) {
       const skin = document.createElement("canvas");
       loadSkinToCanvas(skin, image);
       const size = skin.width / 8;
-      target.width = size;
-      target.height = size;
+      // Bake crisp texel blocks into the bitmap before the button is composited.
+      const bitmapSize = size * Math.ceil(128 / size);
+      target.width = bitmapSize;
+      target.height = bitmapSize;
       const context = target.getContext("2d");
       if (!context) return;
-      context.drawImage(skin, size, size, size, size, 0, 0, size, size);
-      context.drawImage(skin, 5 * size, size, size, size, 0, 0, size, size);
+      context.imageSmoothingEnabled = false;
+      context.drawImage(skin, size, size, size, size, 0, 0, bitmapSize, bitmapSize);
+      context.drawImage(skin, 5 * size, size, size, size, 0, 0, bitmapSize, bitmapSize);
       setPaintedTexture(texture);
     }
     const cached = cachedTexture(texture);

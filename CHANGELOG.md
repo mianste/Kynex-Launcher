@@ -1,3 +1,9 @@
+# v2.3.9
+
+- 更新了新功能，修复了bug。泡了杯茶，心情舒坦
+
+[下载 v2.3.9](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.3.9)
+
 # v2.3.8
 
 - 更新了新功能，修复了bug。喝了口水，精神状态良好
