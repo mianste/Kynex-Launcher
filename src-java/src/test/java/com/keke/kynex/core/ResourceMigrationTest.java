@@ -151,7 +151,7 @@ final class ResourceMigrationTest {
     }
 
     @Test
-    void reusesListedVersionAndRequiresExplicitInstallationOfThePinnedDependency(@TempDir Path temporary) throws Exception {
+    void installsSelectedModBeforeItsPinnedDependency(@TempDir Path temporary) throws Exception {
         Path root = temporary.toRealPath();
         Path instance = Files.createDirectories(root.resolve("instances/test"));
         Files.writeString(instance.resolve("kxl.json"),
@@ -194,12 +194,15 @@ final class ResourceMigrationTest {
         var request = json("""
             {"id":"test","source":"modrinth","kind":"mods","project":"iris","versionId":"irisVersion","manualDependencies":true}
             """);
+        assertEquals(1, installer.install(root, root, request, new MinecraftInstaller.Progress() {}).get("files").getAsInt());
+        assertEquals(java.util.List.of("/iris.jar"), downloads);
+        assertEquals(2, calls.size());
+        assertTrue(Files.isRegularFile(instance.resolve("mods/iris.jar")));
+        assertFalse(Files.exists(instance.resolve("mods/sodium.jar")));
         var dependency = installer.requirements(root, root, request).getAsJsonArray("dependencies").get(0).getAsJsonObject();
         assertFalse(dependency.get("installed").getAsBoolean());
         assertEquals("pinned", dependency.get("versionId").getAsString());
         assertEquals(3, calls.size());
-        assertThrows(IOException.class, () -> installer.install(root, root, request, new MinecraftInstaller.Progress() {}));
-        assertTrue(downloads.isEmpty());
         var pinned = versions.list(root,
             json("{\"id\":\"test\",\"project\":\"sodium\",\"exactVersion\":\"pinned\",\"paged\":true}"));
         assertEquals("pinned", pinned.getAsJsonObject().getAsJsonArray("versions").get(0).getAsJsonObject().get("id").getAsString());
@@ -210,7 +213,7 @@ final class ResourceMigrationTest {
         assertTrue(installer.requirements(root, root, request).getAsJsonArray("dependencies").get(0)
             .getAsJsonObject().get("installed").getAsBoolean());
         installer.install(root, root, request, new MinecraftInstaller.Progress() {});
-        assertEquals(java.util.List.of("/sodium.jar", "/iris.jar"), downloads);
+        assertEquals(java.util.List.of("/iris.jar", "/sodium.jar"), downloads);
         assertEquals(3, calls.size());
     }
 

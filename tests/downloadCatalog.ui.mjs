@@ -85,21 +85,40 @@ try {
             downloads: 10, description: "Example mod.",
           }], total: 1 } : { hits: [], total: 0 };
         }
+        if (action === "search" && payload.kind === "datapack" && payload.source === "modrinth") {
+          return { hits: [{
+            project_id: "example-datapack", title: "测试数据包", slug: "example-datapack",
+            project_type: "datapack", source: "modrinth", downloads: 10,
+          }], total: 1 };
+        }
         if (action === "project_versions") {
           window.versionCalls.push(payload.project);
           if (payload.project === "modrinth shader 1") {
             await new Promise((resolve) => { window.finishShaderVersions = resolve; });
           }
+          const versions = {
+            shaderpacks: ["shader-v1", "shader.zip", "Shader 1.0"],
+            mods: ["mod-v1", "mod.jar", "Mod 1.0"],
+            datapacks: ["data-v1", "data.zip", "Data 1.0"],
+          };
+          const [id, filename, name] = versions[payload.kind] ?? versions.shaderpacks;
           return { versions: [{
-            id: "shader-v1", filename: "shader.zip", name: "Shader 1.0", type: "release",
+            id, filename, name, type: "release",
             gameVersions: ["1.21.1"], compatible: true,
             requiredDependencies: [{ project_id: "iris", name: "Iris" }],
           }] };
         }
         if (action === "resource_requirements") {
-          await new Promise((resolve) => { window.finishShaderRequirements = resolve; });
-          throw new Error("前置服务暂时不可用");
+          if (payload.kind === "shaderpacks") {
+            await new Promise((resolve) => { window.finishShaderRequirements = resolve; });
+            throw new Error("前置服务暂时不可用");
+          }
+          return { dependencies: payload.project === "required-library" ? [] : [{
+            project_id: "required-library", name: "缺少的前置库", kind: "mods",
+            source: payload.source, installed: false,
+          }] };
         }
+        if (action === "datapack_worlds") return [{ name: "测试存档" }];
         if (action === "install_project") {
           window.installPayload = payload;
           return { files: 1 };
@@ -185,7 +204,30 @@ try {
   assert.equal(await page.getByRole("heading", { name: /指路石|Waystones/ }).count(), 0);
   await modSearch.fill("Waystones");
   await page.waitForFunction(() => window.modSearches.some((call) => call.query === "Waystones"));
-  await page.getByRole("heading", { name: "传送石碑", exact: true }).waitFor();
+  const mod = page.getByRole("heading", { name: "传送石碑", exact: true });
+  await mod.locator("xpath=ancestor::article").getByRole("button", { name: "安装", exact: true }).click();
+  const modPicker = page.getByRole("dialog", { name: "选择 传送石碑 的版本" });
+  await modPicker.getByText(/缺少的前置库.*未安装/).waitFor();
+  const dependencyDownload = modPicker.getByRole("button", { name: "下载前置", exact: true });
+  await dependencyDownload.click();
+  const dependencyPicker = page.getByRole("dialog", { name: "下载前置 缺少的前置库" });
+  await dependencyPicker.getByRole("button", { name: "返回 传送石碑" }).click();
+  await modPicker.getByRole("button", { name: "安装此版本", exact: true }).click();
+  await page.waitForFunction(() => window.installPayload?.kind === "mods");
+  assert.equal(await page.evaluate(() => window.installPayload.project), "waystones");
+  assert.equal(await page.evaluate(() => window.installPayload.manualDependencies), true);
+
+  await page.getByRole("button", { name: "数据包", exact: true }).click();
+  const datapack = page.getByRole("heading", { name: "测试数据包", exact: true });
+  await datapack.locator("xpath=ancestor::article").getByRole("button", { name: "安装", exact: true }).click();
+  const dataPicker = page.getByRole("dialog", { name: "选择 测试数据包 的版本" });
+  await dataPicker.getByText(/缺少的前置库.*未安装/).waitFor();
+  await dataPicker.getByRole("button", { name: "下一步：选择存档", exact: true }).click();
+  const worldPicker = page.getByRole("dialog", { name: "安装 测试数据包" });
+  await worldPicker.getByText("测试存档", { exact: true }).waitFor();
+  await worldPicker.getByRole("button", { name: "安装到所选存档", exact: true }).click();
+  await page.waitForFunction(() => window.installPayload?.kind === "datapacks");
+  assert.equal(await page.evaluate(() => window.installPayload.world), "测试存档");
 
   await page.getByRole("button", { name: "地图", exact: true }).click();
   const mapWarning = page.getByRole("dialog", { name: "地图版权警告" });

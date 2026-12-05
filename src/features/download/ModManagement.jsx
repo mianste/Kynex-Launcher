@@ -115,20 +115,14 @@ export function ResourceVersionPicker({
   const notes = checkedRequirements?.notes ?? [];
   const requirementBusy = !!requirementKey && !checkedRequirements && !currentRequirements;
   const requirementError = currentRequirements?.error || "";
-  const effectiveWebOnly = webOnlyChosen || (!visualResource && !!checkedRequirements?.webOnly);
+  const effectiveWebOnly = webOnlyChosen || !!checkedRequirements?.webOnly;
   const effectiveDownloadable = canDownload && !effectiveWebOnly;
   const effectiveManualPage =
     manualPage || (effectiveWebOnly && projectPage ? projectPage : undefined);
-  const missing = (checkedRequirements?.dependencies ?? []).filter((dependency) => !dependency.installed);
-  const actionableMissing = missing.filter((dependency) => !dependency.unavailable);
-  const unavailableMissing = missing.filter((dependency) => dependency.unavailable);
-  const blockingMissing = visualResource ? [] : actionableMissing;
-  const ignoreUnavailable = !visualResource && !actionableMissing.length && unavailableMissing.length > 0;
-  const needsDependencyWorld = kind === "datapacks" && !world && blockingMissing.some((dependency) => dependency.kind === "datapacks");
   const capture = () => ({ rows, selected, nextOffset });
   const showDependency = (dependency) => {
-    if (needsDependencyWorld) chooseWorld(capture());
-    else if (openDependency && !openDependency(dependency, capture())) InstallError("此资源的前置相互依赖，无法继续安装。");
+    if (kind === "datapacks" && dependency.kind === "datapacks" && !world && chooseWorld) chooseWorld(capture());
+    else if (openDependency && !openDependency(dependency, capture())) InstallError("此资源的前置相互依赖，无法打开下载。");
   };
   useEffect(() => {
     if (!requirementKey) return;
@@ -292,7 +286,9 @@ export function ResourceVersionPicker({
       {!!dependencies.length && (
         <div className="field resource-dependency-list">
           <b>此版本的必需前置</b>
-          {visualResource && <p>可以先安装此文件，缺少前置时部分效果可能无法使用。</p>}
+          {openDependency && effectiveDownloadable && dependencies.some((dependency) => !dependency.installed) && (
+            <p>可以先安装此版本。缺少前置时，此资源可能无法正常使用。</p>
+          )}
           {dependencies.map((d, index) => (
             <div className="spread resource-dependency" key={`${d.project_id}:${d.versionId || index}`}>
               <span>
@@ -314,11 +310,6 @@ export function ResourceVersionPicker({
             </div>
           ))}
         </div>
-      )}
-      {ignoreUnavailable && (
-        <p className="notice" role="status">
-          部分声明的前置暂无适配当前实例的可下载版本；如已手动安装或确认兼容，可点击「仍要安装」。
-        </p>
       )}
       {visualList && !!notes.length && <h4>使用提示</h4>}
       {notes.map((note, index) => (
@@ -410,27 +401,18 @@ export function ResourceVersionPicker({
                   installing ||
                   !effectiveDownloadable ||
                   chosen.compatible === false ||
-                  (!visualResource && (requirementBusy || !!requirementError)) ||
                   !desktop ||
                   (kind !== "modpacks" && !id)
                 }
                 onClick={async () => {
-                  if (blockingMissing.length && openDependency) {
-                    showDependency(blockingMissing[0]);
-                    return;
-                  }
                   Installing(true);
                   InstallError("");
-                  try { await install(selected, ignoreUnavailable ? { ignoreUnavailableDependencies: true } : undefined); }
+                  try { await install(selected); }
                   catch (error) { InstallError(String(error).replace(/^Error: /, "")); }
                   finally { Installing(false); }
                 }}
               >
-                {requirementBusy && !visualResource ? "正在检查前置…"
-                  : needsDependencyWorld || (kind === "datapacks" && !world && !blockingMissing.length)
-                  ? "下一步：选择存档"
-                  : blockingMissing.length && openDependency ? `前往下载 ${blockingMissing[0].name}`
-                  : ignoreUnavailable ? "仍要安装" : "安装此版本"}
+                {kind === "datapacks" && !world ? "下一步：选择存档" : "安装此版本"}
               </Button>
             </>
           )}

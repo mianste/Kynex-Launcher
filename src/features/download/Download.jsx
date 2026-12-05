@@ -362,7 +362,7 @@ export function Download() {
       .querySelector(".download-main")
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  async function installProject(selection, versionId, world, options) {
+  async function installProject(selection, versionId, world) {
     const { project: p, category, targetId, game, loader } = selection;
     const projectSource =
       p.source === "curseforge"
@@ -417,7 +417,6 @@ export function Download() {
         curseforgeKey: s.settings.curseforgeKey,
         world,
         manualDependencies: true,
-        ignoreUnavailableDependencies: options?.ignoreUnavailableDependencies || undefined,
       });
     } catch (e) {
       if (category !== "地图") throw e;
@@ -505,19 +504,19 @@ export function Download() {
             VP(null);
             selectKind("投影");
           }}
-          install={async (version, options) => {
+          install={async (version) => {
             const selection = versionProject;
             if (selection.category === "数据包" && !selection.world) {
-              DP({ ...selection, version, options });
+              DP({ ...selection, version });
               VP(null);
               return;
             }
             if (!selection.parent && !selection.world) {
               VP(null);
-              void installProject(selection, version, undefined, options).catch((error) => E(String(error).replace(/^Error: /, "")));
+              void installProject(selection, version).catch((error) => E(String(error).replace(/^Error: /, "")));
               return;
             }
-            await installProject(selection, version, selection.world, options);
+            await installProject(selection, version, selection.world);
             VP(selection.parent ?? null);
           }}
         />
@@ -539,7 +538,7 @@ export function Download() {
           install={async (world) => {
             if (dataProject.chooseOnly) VP({ ...dataProject, world });
             else {
-              await installProject(dataProject, dataProject.version, world, dataProject.options);
+              await installProject(dataProject, dataProject.version, world);
               VP(dataProject.parent ?? null);
             }
             DP(null);

@@ -1,15 +1,15 @@
 {
   "channel": "stable",
-  "version": "2.3.9",
-  "displayVersion": "v2.3.9",
-  "label": "正式版 v2.3.9",
+  "version": "2.3.10",
+  "displayVersion": "v2.3.10",
+  "label": "正式版 v2.3.10",
   "repositoryUrl": "https://github.com/mianste/Kynex-Launcher",
   "supportUrl": "https://afdian.com/a/keke_657",
   "changes": [
-    "更新了新功能，修复了bug。泡了杯茶，心情舒坦"
+    "更新了新功能，修复了bug。伸了个懒腰，困意散了"
   ],
   "productName": "Kynex Launcher Source",
   "identifier": "com.keke.kynex.source",
   "mainBinaryName": "Kynex Launcher Source",
-  "releaseTag": "v2.3.9"
+  "releaseTag": "v2.3.10"
 }

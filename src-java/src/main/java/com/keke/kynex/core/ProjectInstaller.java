@@ -157,16 +157,7 @@ final class ProjectInstaller {
         if (is(request.get("manualDependencies"), true)) {
             check(progress::stopped);
             Environment env = environment(root, request);
-            Release selected = resolve(request, wanted(request, cf), env, true);
-            if (!visualPack(selected.kind())) {
-                progress.update("检查必需前置", 0, 1);
-                boolean ignoreUnavailable = is(request.get("ignoreUnavailableDependencies"), true);
-                var missing = directDependencies(root, dataRoot, request, selected, env, cf).stream()
-                    .filter(dependency -> !dependency.installed() && !(ignoreUnavailable && dependency.unavailable()))
-                    .map(Dependency::name).toList();
-                if (!missing.isEmpty()) throw new IOException("请先安装必需前置：" + String.join("、", missing));
-            }
-            releases = List.of(selected);
+            releases = List.of(resolve(request, wanted(request, cf), env, true));
         } else {
             releases = plan(root, request, progress);
         }
