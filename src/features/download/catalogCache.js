@@ -24,6 +24,9 @@ export class CatalogCache {
     const cached = this.ready.get(this.key(payload));
     return cached && cached.until > this.now() ? cached.value : undefined;
   }
+  clear() {
+    this.ready.clear();
+  }
   get(payload, force = false) {
     const key = this.key(payload);
     const inflight = this.pending.get(key);

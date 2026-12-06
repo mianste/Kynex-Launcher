@@ -42,6 +42,14 @@ describe("资源安装按钮的独立状态", () => {
       hasResourceInstall({ a: task }, project, "resourcepacks", "one"),
     ).toBe(false);
     expect(hasResourceInstall({ a: task }, project, "mods", "two")).toBe(false);
+    expect(
+      hasResourceInstall(
+        { a: { ...task, payload: { ...task.payload, project: 12345, source: "curseforge" } } },
+        { ...project, project_id: "12345", source: "curseforge" },
+        "mods",
+        "one",
+      ),
+    ).toBe(true);
   });
   it("成功、失败和取消结束后均可再次安装", () => {
     for (const end of [

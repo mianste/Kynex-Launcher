@@ -3,6 +3,7 @@ import { ChevronDown, RefreshCw } from "lucide-react";
 import { api, desktop, external, pickFile, saveFile } from "../../lib/bridge";
 import { guarded, useStore } from "../../store";
 import { useModUpdateState } from "../../lib/modUpdateState";
+import { hasResourceInstall, resourceInstallKey } from "../../lib/resourceInstallState";
 import { Button, Chip, OptionSelect, Modal, Badge } from "../../components/ui";
 import { localizeProject } from "./modLocalization";
 import { ResourceGallery } from "./ResourceGallery";
@@ -32,7 +33,10 @@ export function ResourceVersionPicker({
   chooseWorld,
   targetControls,
   close,
+  dismiss,
   install,
+  pendingInstalls,
+  installRevision = 0,
   openSchematic,
 }) {
   const s = useStore();
@@ -100,13 +104,17 @@ export function ResourceVersionPicker({
     !chosen.gameVersions.includes(targetGame);
   const [requirementResult, Requirements] = useState();
   const [requirementRevision, RetryRequirements] = useState(0);
+  const initialInstallRevision = useRef(installRevision);
   const [installing, Installing] = useState(false);
   const [installError, InstallError] = useState("");
   const checkRequirements = desktop && !!chosen && chosen.compatible !== false &&
     !chosen.webOnly && !!id && kind !== "modpacks" && !map;
   const requirementQuery = checkRequirements ? requirementsQuery(query, chosen.id, world) : undefined;
-  const refreshRequirements = !!snapshot || requirementRevision > 0;
-  const requirementKey = requirementQuery ? JSON.stringify([requirementQuery, requirementRevision]) : "";
+  const installChanged = installRevision !== initialInstallRevision.current;
+  const refreshRequirements = !!snapshot || requirementRevision > 0 || installChanged;
+  const requirementKey = requirementQuery
+    ? JSON.stringify([requirementQuery, requirementRevision, installChanged ? installRevision : 0])
+    : "";
   const currentRequirements = requirementKey && requirementResult?.key === requirementKey ? requirementResult : undefined;
   const prepared = requirementQuery && !refreshRequirements ? requirementsCatalog.peek(requirementQuery) : undefined;
   const checkedRequirements = currentRequirements?.value ?? prepared;
@@ -119,6 +127,23 @@ export function ResourceVersionPicker({
   const effectiveDownloadable = canDownload && !effectiveWebOnly;
   const effectiveManualPage =
     manualPage || (effectiveWebOnly && projectPage ? projectPage : undefined);
+  const isDependencyInstalling = (dependency) => {
+    if (!dependency?.project_id) return false;
+    const depProject = {
+      project_id: dependency.project_id,
+      source: dependency.source || project.source,
+    };
+    const depKinds = dependency.kind
+      ? [dependency.kind]
+      : kind === "mods"
+        ? ["mods"]
+        : [kind, "mods"];
+    return depKinds.some(
+      (depKind) =>
+        hasResourceInstall(s.tasks, depProject, depKind, id) ||
+        Boolean(pendingInstalls?.has(resourceInstallKey(depProject, depKind, id))),
+    );
+  };
   const capture = () => ({ rows, selected, nextOffset });
   const showDependency = (dependency) => {
     if (kind === "datapacks" && dependency.kind === "datapacks" && !world && chooseWorld) chooseWorld(capture());
@@ -286,29 +311,35 @@ export function ResourceVersionPicker({
       {!!dependencies.length && (
         <div className="field resource-dependency-list">
           <b>此版本的必需前置</b>
-          {openDependency && effectiveDownloadable && dependencies.some((dependency) => !dependency.installed) && (
+          {openDependency && effectiveDownloadable && dependencies.some((dependency) => !dependency.installed && !isDependencyInstalling(dependency)) ? (
             <p>可以先安装此版本。缺少前置时，此资源可能无法正常使用。</p>
-          )}
-          {dependencies.map((d, index) => (
-            <div className="spread resource-dependency" key={`${d.project_id}:${d.versionId || index}`}>
-              <span>
-                {d.name || `前置项目 ${d.project_id || d.versionId || ""}`}
-                {d.kind && ` · ${{
-                  mods: "模组", resourcepacks: "资源包", shaderpacks: "光影", datapacks: "数据包",
-                }[d.kind] || "资源"}`}
-                {" · "}{!checkedRequirements ? (requirementBusy ? "正在核对安装状态" : "安装状态待确认")
-                  : d.installed ? "已安装匹配版本"
-                  : d.unavailable ? (d.unavailableReason || "暂无适配当前实例的版本")
-                  : "未安装"}
-              </span>
-              {checkedRequirements && !d.installed && !d.unavailable && openDependency && <Button disabled={installing} onClick={() => showDependency(d)}>
-                下载前置
-              </Button>}
-              {checkedRequirements && d.unavailable && d.pageUrl && <Button disabled={installing} onClick={() => guarded(() => external(d.pageUrl))}>
-                查看原页
-              </Button>}
-            </div>
-          ))}
+          ) : openDependency && effectiveDownloadable && dependencies.some((dependency) => !dependency.installed && isDependencyInstalling(dependency)) ? (
+            <p>前置正在后台安装，现在就可以直接安装此版本，或退出继续浏览其他资源。</p>
+          ) : null}
+          {dependencies.map((d, index) => {
+            const dependencyInstalling = !d.installed && isDependencyInstalling(d);
+            return (
+              <div className="spread resource-dependency" key={`${d.project_id}:${d.versionId || index}`}>
+                <span>
+                  {d.name || `前置项目 ${d.project_id || d.versionId || ""}`}
+                  {d.kind && ` · ${{
+                    mods: "模组", resourcepacks: "资源包", shaderpacks: "光影", datapacks: "数据包",
+                  }[d.kind] || "资源"}`}
+                  {" · "}{dependencyInstalling ? "正在后台安装"
+                    : !checkedRequirements ? (requirementBusy ? "正在核对安装状态" : "安装状态待确认")
+                    : d.installed ? "已安装匹配版本"
+                    : d.unavailable ? (d.unavailableReason || "暂无适配当前实例的版本")
+                    : "未安装"}
+                </span>
+                {checkedRequirements && !d.installed && !dependencyInstalling && !d.unavailable && openDependency && <Button disabled={installing} onClick={() => showDependency(d)}>
+                  下载前置
+                </Button>}
+                {checkedRequirements && d.unavailable && d.pageUrl && <Button disabled={installing} onClick={() => guarded(() => external(d.pageUrl))}>
+                  查看原页
+                </Button>}
+              </div>
+            );
+          })}
         </div>
       )}
       {visualList && !!notes.length && <h4>使用提示</h4>}
@@ -347,7 +378,7 @@ export function ResourceVersionPicker({
           ? `resource-version-modal${hasGallery ? "" : " without-preview"}`
           : ""
       }
-      onClose={close}
+      onClose={dismiss ?? close}
       closeDisabled={installing}
       footer={
         <>
@@ -702,6 +733,7 @@ export function DataPackWorldPicker({
   id,
   targetName,
   close,
+  dismiss,
   install,
   confirmLabel = "安装到所选存档",
 }) {
@@ -761,17 +793,20 @@ export function DataPackWorldPicker({
       Installing(false);
     }
   }
-  const dismiss = useCallback(() => {
+  const cancel = useCallback(() => {
     if (!installing) close();
   }, [close, installing]);
+  const exit = useCallback(() => {
+    if (!installing) (dismiss ?? close)();
+  }, [close, dismiss, installing]);
   return (
     <Modal
       title={`安装 ${localizeProject(project).name}`}
-      onClose={dismiss}
+      onClose={exit}
       closeDisabled={installing}
       footer={
         <>
-          <Button disabled={installing} onClick={dismiss}>
+          <Button disabled={installing} onClick={cancel}>
             取消
           </Button>
           <Button

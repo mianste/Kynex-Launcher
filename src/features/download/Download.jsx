@@ -19,6 +19,7 @@ import {
   Skeleton,
 } from "../../components/ui";
 import { api, desktop, external, pickFile } from "../../lib/bridge";
+import { resourceInstallKey } from "../../lib/resourceInstallState";
 import { useStore, guarded } from "../../store";
 import { previewVersions } from "../../lib/mock";
 import { localizeProject, loadModNames } from "./modLocalization";
@@ -154,6 +155,8 @@ export function Download() {
   });
   const [versionProject, VP] = useState(null);
   const [openingProject, setOpeningProject] = useState(null);
+  const [pendingInstalls, setPendingInstalls] = useState(() => new Map());
+  const [installRevision, setInstallRevision] = useState(0);
   const [schematicJump, SchematicJump] = useState();
   const [schematicsVisited, setSchematicsVisited] = useState(false);
   const [seenCopyright, SeenCopyright] = useState("");
@@ -422,6 +425,37 @@ export function Download() {
       if (category !== "地图") throw e;
     }
   }
+  function startBackgroundInstall(selection, version, world) {
+    const installKind = projectKinds[selection.category]?.install;
+    const key =
+      installKind && selection.category !== "地图"
+        ? resourceInstallKey(selection.project, installKind, selection.targetId)
+        : "";
+    if (key) {
+      setPendingInstalls((current) => {
+        const next = new Map(current);
+        next.set(key, (next.get(key) || 0) + 1);
+        return next;
+      });
+    }
+    void installProject(selection, version, world)
+      .then(() => {
+        requirementsCatalog.clear();
+        setInstallRevision((value) => value + 1);
+      })
+      .catch((error) => E(String(error).replace(/^Error: /, "")))
+      .finally(() => {
+        if (!key) return;
+        setPendingInstalls((current) => {
+          const count = current.get(key) || 0;
+          if (count <= 0) return current;
+          const next = new Map(current);
+          if (count === 1) next.delete(key);
+          else next.set(key, count - 1);
+          return next;
+        });
+      });
+  }
   function openDependency(dependency, snapshot) {
     const selection = versionProject;
     const category = Object.keys(projectKinds).find((name) => projectKinds[name].install === dependency.kind);
@@ -498,26 +532,24 @@ export function Download() {
             )
           }
           close={() => VP(versionProject.parent ?? null)}
+          dismiss={() => VP(null)}
+          pendingInstalls={pendingInstalls}
+          installRevision={installRevision}
           openSchematic={(slug) => {
             SchematicJump((jump) => ({ slug, revision: (jump?.revision ?? 0) + 1 }));
             setViews((all) => ({ ...all, 投影: { ...all.投影, q: "" } }));
             VP(null);
             selectKind("投影");
           }}
-          install={async (version) => {
+          install={(version) => {
             const selection = versionProject;
             if (selection.category === "数据包" && !selection.world) {
               DP({ ...selection, version });
               VP(null);
               return;
             }
-            if (!selection.parent && !selection.world) {
-              VP(null);
-              void installProject(selection, version).catch((error) => E(String(error).replace(/^Error: /, "")));
-              return;
-            }
-            await installProject(selection, version, selection.world);
             VP(selection.parent ?? null);
+            startBackgroundInstall(selection, version, selection.world);
           }}
         />
       )}
@@ -535,11 +567,15 @@ export function Download() {
             else if (dataProject.parent) VP(dataProject.parent);
             DP(null);
           }}
-          install={async (world) => {
+          dismiss={() => {
+            DP(null);
+            VP(null);
+          }}
+          install={(world) => {
             if (dataProject.chooseOnly) VP({ ...dataProject, world });
             else {
-              await installProject(dataProject, dataProject.version, world);
               VP(dataProject.parent ?? null);
+              startBackgroundInstall(dataProject, dataProject.version, world);
             }
             DP(null);
           }}

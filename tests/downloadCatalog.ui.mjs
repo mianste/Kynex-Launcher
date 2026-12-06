@@ -120,12 +120,17 @@ try {
           }
           return { dependencies: payload.project === "required-library" ? [] : [{
             project_id: "required-library", name: "缺少的前置库", kind: "mods",
-            source: payload.source, installed: false,
+            source: payload.source, installed: Boolean(window.dependencyInstalled),
           }] };
         }
         if (action === "datapack_worlds") return [{ name: "测试存档" }];
         if (action === "install_project") {
           window.installPayload = payload;
+          window.installPayloads = [...(window.installPayloads || []), payload];
+          if (payload.project === "required-library") {
+            await new Promise((resolve) => { window.finishDependencyInstall = resolve; });
+            window.dependencyInstalled = true;
+          }
           return { files: 1 };
         }
         if (action === "search") return { hits: [], total: 0 };
@@ -227,17 +232,34 @@ try {
   const dependencyDownload = modPicker.getByRole("button", { name: "下载前置", exact: true });
   await dependencyDownload.click();
   const dependencyPicker = page.getByRole("dialog", { name: "下载前置 缺少的前置库" });
+  await dependencyPicker.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+  await dependencyPicker.waitFor({ state: "detached" });
+  assert.equal(await modPicker.count(), 0);
+  await mod.locator("xpath=ancestor::article").getByRole("button", { name: "安装", exact: true }).click();
+  await modPicker.getByText(/缺少的前置库.*未安装/).waitFor();
+  await modPicker.getByRole("button", { name: "下载前置", exact: true }).click();
   await dependencyPicker.getByRole("button", { name: "返回 传送石碑" }).click();
+  await modPicker.getByRole("button", { name: "下载前置", exact: true }).click();
+  await dependencyPicker.getByRole("button", { name: "安装此版本", exact: true }).click();
+  await dependencyPicker.waitFor({ state: "detached" });
+  await modPicker.getByText(/缺少的前置库.*正在后台安装/).waitFor();
+  assert.equal(await modPicker.getByRole("button", { name: "下载前置", exact: true }).count(), 0);
+  await page.waitForFunction(() => typeof window.finishDependencyInstall === "function");
   await modPicker.getByRole("button", { name: "安装此版本", exact: true }).click();
-  await page.waitForFunction(() => window.installPayload?.kind === "mods");
-  assert.equal(await page.evaluate(() => window.installPayload.project), "waystones");
+  await modPicker.waitFor({ state: "detached" });
+  await page.waitForFunction(() => window.installPayload?.project === "waystones");
   assert.equal(await page.evaluate(() => window.installPayload.manualDependencies), true);
+  await page.evaluate(() => window.finishDependencyInstall());
+  await mod.locator("xpath=ancestor::article").getByRole("button", { name: "安装", exact: true }).click();
+  await modPicker.getByText(/缺少的前置库.*已安装匹配版本/).waitFor();
+  await modPicker.getByRole("button", { name: "取消", exact: true }).click();
+  await modPicker.waitFor({ state: "detached" });
 
   await page.getByRole("button", { name: "数据包", exact: true }).click();
   const datapack = page.getByRole("heading", { name: "测试数据包", exact: true });
   await datapack.locator("xpath=ancestor::article").getByRole("button", { name: "安装", exact: true }).click();
   const dataPicker = page.getByRole("dialog", { name: "选择 测试数据包 的版本" });
-  await dataPicker.getByText(/缺少的前置库.*未安装/).waitFor();
+  await dataPicker.getByText(/缺少的前置库.*已安装匹配版本/).waitFor();
   await dataPicker.getByRole("button", { name: "下一步：选择存档", exact: true }).click();
   const worldPicker = page.getByRole("dialog", { name: "安装 测试数据包" });
   await worldPicker.getByText("测试存档", { exact: true }).waitFor();

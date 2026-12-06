@@ -1,3 +1,9 @@
+# v2.3.12
+
+- 更新了新功能，修复了bug。晚上听着歌干完活，感觉挺轻松
+
+[下载 v2.3.12](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.3.12)
+
 # v2.3.11
 
 - 更新了新功能，修复了bug。开窗吹了会儿风，脑袋清爽多了
