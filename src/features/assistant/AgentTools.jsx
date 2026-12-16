@@ -1,3 +1,4 @@
+import { ChoiceInput } from "../../components/ui/LiquidInputs";
 import { useEffect, useState } from "react";
 import { Button, Modal } from "../../components/ui";
 import { api, readableSize } from "../../lib/bridge";
@@ -245,7 +246,7 @@ export function AgentTools({ task, group }) {
             {coverage.map((row) => (
               <div key={row.modId}>
                 <label>
-                  <input
+                  <ChoiceInput
                     type="checkbox"
                     checked={selectedMods.includes(row.modId)}
                     disabled={
@@ -319,7 +320,7 @@ export function AgentTools({ task, group }) {
                 ["sodium-balanced", "Sodium 均衡"],
               ].map(([id, label]) => (
                 <label key={id}>
-                  <input
+                  <ChoiceInput
                     type="radio"
                     name={`config-template-${task.id}`}
                     checked={template === id}
@@ -390,7 +391,7 @@ export function AgentTools({ task, group }) {
                   服务器文件已准备好。结果会告诉你哪些模组已从服务器包移除，哪些还需要确认。
                 </p>
                 <label>
-                  <input
+                  <ChoiceInput
                     type="checkbox"
                     checked={eula}
                     onChange={(e) => Eula(e.target.checked)}
@@ -432,7 +433,7 @@ export function AgentTools({ task, group }) {
                 ["includeLicense", "第三方版权提示"],
               ].map(([key, label]) => (
                 <label key={key}>
-                  <input
+                  <ChoiceInput
                     type="checkbox"
                     checked={exports[key]}
                     onChange={(e) =>

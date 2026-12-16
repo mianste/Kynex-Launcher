@@ -18,6 +18,3 @@
 :root[data-theme] .app :is(input, textarea) {
   caret-color: var(--accent);
 }
-:root[data-theme] .app input[type="range"]:focus-visible::-webkit-slider-thumb {
-  scale: 1.12;
-}

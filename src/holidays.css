@@ -395,11 +395,7 @@
 /* Smooth GPU-composited scrim curtain: dissolves gracefully when returning to
    Home instead of snapping away abruptly. */
 :root[data-holiday] .app > .scrim {
-  background: color-mix(
-    in srgb,
-    var(--bg) calc(var(--ui-alpha) * 0.64),
-    transparent
-  );
+  background: var(--wallpaper-shade);
   opacity: 1;
   transition: opacity 460ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity;
@@ -685,8 +681,7 @@
     color-mix(in srgb, var(--holiday-secondary) clamp(34%, var(--ui-alpha), 100%), transparent)
   );
   border: 1px solid color-mix(in srgb, var(--holiday-gold) 44%, transparent);
-  border-right: 0;
-  border-radius: 16px 0 0 16px;
+  border-radius: 16px;
   box-shadow:
     0 8px 22px color-mix(in srgb, var(--accent) 28%, transparent),
     inset 0 1px 0 color-mix(in srgb, #ffffff 28%, transparent);
@@ -722,11 +717,6 @@
       transparent 74%
     );
 }
-:root[data-holiday] .app .home-launch-options {
-  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
-  border-left: 0;
-  border-radius: 0 16px 16px 0;
-}
 :root[data-holiday] .app .home-account-trigger {
   border: 1.5px solid color-mix(in srgb, var(--holiday-gold) 48%, var(--accent));
 }
@@ -757,14 +747,6 @@
 }
 :root[data-holiday] .app :is(.input, .search):focus-within {
   border-color: var(--accent);
-}
-:root[data-holiday] .app .switch.on {
-  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
-  background: color-mix(
-    in srgb,
-    var(--accent) calc(var(--ui-alpha) * 0.34 + 14%),
-    var(--glass)
-  );
 }
 :root[data-holiday] .app .chip.on,
 :root[data-holiday] .app .tabs button.on {

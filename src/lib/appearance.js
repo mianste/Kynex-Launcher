@@ -4,11 +4,7 @@ export function normalizeUiOpacity(value) {
     : 100;
 }
 export function effectiveUiOpacity(settings) {
-  return normalizeUiOpacity(
-    settings.theme === "liquid"
-      ? (settings.liquidOpacity ?? 58)
-      : settings.uiOpacity,
-  );
+  return normalizeUiOpacity(settings.uiOpacity);
 }
 export function normalizeHexColor(value) {
   if (typeof value !== "string") return;

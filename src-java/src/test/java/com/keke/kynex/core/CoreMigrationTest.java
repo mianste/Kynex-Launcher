@@ -101,4 +101,5 @@ final class CoreMigrationTest {
         assertEquals("日志内容", instance.getAsJsonArray("attachments").get(0).getAsJsonObject().get("text").getAsString());
         assertEquals(1, instance.getAsJsonObject("mods").get("count").getAsInt());
     }
+
 }

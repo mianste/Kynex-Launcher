@@ -17,9 +17,9 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => {
-    localStorage.setItem("kynex-release-seen-stable", "2.2.1");
+    localStorage.setItem("kynex-release-seen-stable", "2.2.4");
     localStorage.setItem("kynex-onboarding-all-pages-v3", "done");
-    localStorage.setItem("kynex-v092", JSON.stringify({version:8,state:{settings:{theme:"dark",uiOpacity:60,liquidOpacity:58,holidayThemeEnabled:false,holidayEffects:false,wallpaper:"island"}}}));
+    localStorage.setItem("kynex-v092", JSON.stringify({version:8,state:{settings:{theme:"dark",uiOpacity:60,holidayThemeEnabled:false,holidayEffects:false,wallpaper:"island"}}}));
   });
   await page.goto("http://127.0.0.1:1458/?nosplash=1");
   await page.locator(".home-launch-button").waitFor();
@@ -50,7 +50,7 @@ try {
       return transition;
     };
   });
-  for (const [index, theme] of ["浅色", "玻璃主题", "深色"].entries()) {
+  for (const [index, theme] of ["浅色", "自定义", "深色"].entries()) {
     await page.getByRole("button", {name:theme,exact:true}).click();
     await page.evaluate(() => window.__surfaceTransition.ready);
     const oldOpacity = await page.evaluate(() => getComputedStyle(document.documentElement, "::view-transition-old(root)").opacity);

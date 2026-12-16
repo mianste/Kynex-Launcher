@@ -7,7 +7,7 @@ async function sourceFiles(directory) {
   const files = await Promise.all(entries.map((entry) => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return sourceFiles(path);
-    return entry.isFile() && /\.(js|jsx|mjs)$/.test(entry.name) ? [path] : [];
+    return entry.isFile() && /\.(js|jsx|mjs|ts|tsx)$/.test(entry.name) ? [path] : [];
   }));
   return files.flat();
 }
@@ -21,9 +21,9 @@ const files = [
 await Promise.all(files.map(async (path) => {
   await transform(await readFile(path, "utf8"), {
     sourcefile: path,
-    loader: extname(path) === ".jsx" ? "jsx" : "js",
+    loader: extname(path) === ".mjs" ? "js" : extname(path).slice(1),
     jsx: "automatic",
     target: "es2022",
   });
 }));
-console.log("JavaScript syntax checked in %d files", files.length);
+console.log("JavaScript and TypeScript syntax checked in %d files", files.length);

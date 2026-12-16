@@ -59,9 +59,6 @@
     transform: scale(0.96);
     transition-duration: 0ms;
   }
-  .app .switch.on i {
-    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-  }
   .app .page-content > :is(.page-head, .settings-page > .page-head) {
     animation: kxl-layer-enter 300ms var(--motion-emphasized) backwards;
   }
@@ -402,41 +399,6 @@
 @media (max-width: 560px) {
   .app .toast {
     bottom: 112px;
-  }
-}
-
-/* The assistant orb breathes slowly and answers the pointer. */
-.app .assistant-orb {
-  transition:
-    transform 220ms var(--motion-spring),
-    box-shadow 260ms var(--motion-standard),
-    background-color 160ms var(--motion-standard);
-}
-.app .assistant-orb:hover {
-  transform: scale(1.05) translateY(-1px);
-}
-.app .assistant-orb:active {
-  transform: scale(0.96);
-}
-.app .assistant-orb::after {
-  content: "";
-  position: absolute;
-  inset: -5px;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
-  opacity: 0.38;
-  pointer-events: none;
-  animation: kxl-orb-breathe 5.6s var(--motion-standard) infinite;
-}
-@keyframes kxl-orb-breathe {
-  0%,
-  100% {
-    transform: scale(0.98);
-    opacity: 0.38;
-  }
-  50% {
-    transform: scale(1.12);
-    opacity: 0.06;
   }
 }
 

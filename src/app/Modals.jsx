@@ -14,6 +14,7 @@ import {
   Field,
   Input,
   MemorySlider,
+  Switch,
   Modal,
   OptionSelect,
   Tabs,
@@ -89,6 +90,9 @@ function Versions() {
   const s = useStore();
   const [q, Q] = useState("");
   const [selected, S] = useState(s.selected);
+  useEffect(() => {
+    if (desktop) void useStore.getState().refresh().catch(() => {});
+  }, []);
   const shown = s.instances.filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <Modal
@@ -276,19 +280,23 @@ function Install({ version, preset }) {
   async function install(onlyVanilla = false) {
     I(true);
     s.hide();
-    try {
-      await api("install", {
-        version,
-        loader: onlyVanilla ? "vanilla" : loader,
-        loaderVersion: lv,
-        optifineVersion: onlyVanilla ? "" : addon,
-        name,
-        settings: s.settings,
-      });
-      await s.refresh();
-    } finally {
-      I(false);
+    const installed = await api("install", {
+      version,
+      loader: onlyVanilla ? "vanilla" : loader,
+      loaderVersion: lv,
+      optifineVersion: onlyVanilla ? "" : addon,
+      name,
+      settings: s.settings,
+    });
+    if (installed?.id) {
+      useStore.setState((state) => ({
+        instances: state.instances.some((item) => item.id === installed.id)
+          ? state.instances
+          : [...state.instances, installed],
+        selected: state.selected || installed.id,
+      }));
     }
+    await useStore.getState().refresh().catch(() => {});
   }
   return (
     <Modal
@@ -444,27 +452,22 @@ function Install({ version, preset }) {
                     : "此游戏版本暂无已声明兼容的 Forge + OptiFine 组合。"}
               </small>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-label="同时安装 OptiFine"
-              aria-checked={!!addon}
-              className={`switch ${addon ? "on" : ""}`}
+            <Switch
+              label="同时安装 OptiFine"
+              on={!!addon}
               disabled={!compatibleOptifine.length}
-              onClick={() => {
+              change={(next) => {
                 const row =
                   compatibleOptifine.find((row) => row.forge === lv) ??
                   compatibleOptifine[0];
-                if (addon) {
+                if (!next) {
                   setAddon("");
                 } else if (row) {
                   setAddon(row.value);
                   LV(row.forge);
                 }
               }}
-            >
-              <i />
-            </button>
+            />
           </div>
           {!!addon && (
             <Field

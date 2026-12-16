@@ -19,7 +19,6 @@ export const initialSettings = {
   accent: "#3D7C88",
   wallpaper: "island",
   uiOpacity: 100,
-  liquidOpacity: 58,
   theme: "light",
   customThemeColor: "#f7fafc",
   clientId: "",
@@ -235,8 +234,7 @@ export const useStore = create()(
               old.settings?.theme === "dark" ||
               old.settings?.theme === "system" ||
               old.settings?.theme === "light" ||
-              old.settings?.theme === "custom" ||
-              old.settings?.theme === "liquid"
+              old.settings?.theme === "custom"
                 ? old.settings.theme
                 : initialSettings.theme,
             customThemeColor:
@@ -273,6 +271,12 @@ export const useStore = create()(
             ),
           },
         };
+      },
+      // Same-version installs also need to retire the former theme on hydration.
+      merge: (saved, current) => {
+        const { liquidOpacity, liquidWallpaper, ...settings } = saved?.settings ?? {};
+        if (settings.theme === "liquid") settings.theme = initialSettings.theme;
+        return { ...current, ...saved, settings: { ...initialSettings, ...settings } };
       },
       partialize: (s) => ({
         servers: s.servers,

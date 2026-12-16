@@ -14,12 +14,12 @@ import {
   shouldUseHolidayWallpaper,
 } from "../lib/holidays";
 import { holidayWallpaperUrl } from "../lib/holidayAssets";
-import { LiquidGlass } from "../components/LiquidGlass";
+import { GlassSceneVisible, MovingWallpaper } from "../components/ui/LiquidGlass";
+import { getGlassEngine } from "../components/liquid-glass/engine";
 import { HolidayAtmosphere } from "../components/HolidayAtmosphere";
 import { HolidayIslandDecor } from "../components/HolidayIslandDecor";
 import { Wallpaper } from "../components/Wallpaper";
 import { resolveWallpaper } from "../lib/wallpaper";
-import { useAdaptiveText } from "../lib/useAdaptiveText";
 import { useMotionFeedback } from "../lib/motionFeedback";
 import { ReleaseNotices } from "../features/updates/ReleaseNotices";
 import { HotfixStartup } from "../features/updates/Hotfix";
@@ -62,7 +62,10 @@ import {
 import { formatBytes } from "../lib/toolboxFormat";
 import { warmOptiFineIndex } from "../lib/optifineCache";
 import { Home } from "../features/launch/Home";
-import { warmInstanceResources } from "../features/library/resourcePreviews";
+import {
+  clearResourcePreviews,
+  warmInstanceResources,
+} from "../features/library/resourcePreviews";
 const Skin = lazy(() =>
   import("../features/skin/Skin").then((module) => ({ default: module.Skin })),
 );
@@ -234,8 +237,11 @@ export function App() {
   );
   useWorkshopEvents();
   const [ready, R] = useState(false);
+  const [splash, S] = useState(
+    !new URLSearchParams(location.search).has("nosplash"),
+  );
   useEffect(() => {
-    if (!ready || !desktop || !["library", "instance"].includes(s.page)) return;
+    if (!ready || splash || !desktop || !["library", "instance"].includes(s.page)) return;
     const id = s.selected || s.firstInstanceId;
     if (!id) return;
     const timer = window.setTimeout(
@@ -245,15 +251,13 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [
     ready,
+    splash,
     s.page,
     s.selected,
     s.firstInstanceId,
     s.directoryId,
     s.settings.curseforgeKey,
   ]);
-  const [splash, S] = useState(
-    !new URLSearchParams(location.search).has("nosplash"),
-  );
   useEffect(() => {
     if (s.page === "diagnose") {
       s.setPage("home");
@@ -326,17 +330,13 @@ export function App() {
               ) === "#000000"
               ? "light"
               : "dark"
-            : s.settings.theme === "liquid"
-              ? "dark"
-              : s.settings.theme;
+            : s.settings.theme;
       const accent = activeHolidayId
         ? (theme === "light"
             ? holidayAccentLight || holidayAccentDark
             : holidayAccentDark || holidayAccentLight) || everydayAccent
         : everydayAccent;
       root.dataset.theme = theme;
-      root.dataset.material =
-        s.settings.theme === "liquid" ? "liquid" : "standard";
       root.style.colorScheme = theme;
       if (activeHolidayId) {
         root.dataset.holiday = activeHolidayId;
@@ -374,15 +374,6 @@ export function App() {
     s.settings.theme,
     s.settings.customThemeColor,
   ]);
-  useAdaptiveText(
-    appRoot,
-    displayedWallpaper?.key || holidayArtUrl || s.settings.wallpaper,
-    effectiveUiOpacity(s.settings),
-    s.page,
-    activeHolidayId
-      ? `holiday:${activeHolidayId}:${s.settings.theme}`
-      : (customSurface ?? s.settings.theme),
-  );
   const navRoot = useRef(null);
   const navigationToggle = useRef(null);
   const [navPinned, setNavPinned] = useState(true);
@@ -404,6 +395,7 @@ export function App() {
     }
   }, []);
   useEffect(() => {
+    if (splash) return;
     const loaders = [
       () => import("../features/library/Library"),
       () => import("../features/download/Download"),
@@ -421,24 +413,33 @@ export function App() {
       if (!live || index >= loaders.length) return;
       void loaders[index++]().catch(() => {});
       if (index < loaders.length) {
-        timer = window.setTimeout(scheduleNext, 120);
+        timer = window.setTimeout(scheduleNext, 160);
       }
     };
     const scheduleNext = () => {
       if (!live) return;
       if (window.requestIdleCallback) {
-        idleId = window.requestIdleCallback(step, { timeout: 400 });
+        idleId = window.requestIdleCallback(step, { timeout: 600 });
       } else {
         step();
       }
     };
-    timer = window.setTimeout(scheduleNext, 350);
+    timer = window.setTimeout(scheduleNext, 450);
     return () => {
       live = false;
       window.clearTimeout(timer);
       if (idleId !== undefined) window.cancelIdleCallback(idleId);
     };
-  }, []);
+  }, [splash]);
+  useEffect(() => {
+    if (!ready || splash || !desktop) return;
+    const timer = window.setTimeout(() => {
+      // 开屏结束后预热 OptiFine 与加载器索引，避免占用开屏动画主线程。
+      void warmOptiFineIndex().catch(() => {});
+      void api("warm_loader_catalogs").catch(() => {});
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [ready, splash]);
   useEffect(() => {
     if (!desktop) return;
     let live = true;
@@ -587,7 +588,21 @@ export function App() {
         tasks[id] = { ...tasks[id], ...task };
         if (task.error) useStore.getState().notify(task.error);
       }
-      if (completed.length) useStore.getState().addCompletions(completed);
+      if (completed.length) {
+        useStore.getState().addCompletions(completed);
+        clearResourcePreviews();
+        const needsLibraryRefresh = events.some(
+          (task) =>
+            task.finished &&
+            !task.error &&
+            ["install", "import_pack", "install_project", "install_map", "update_mods"].includes(
+              task.action,
+            ),
+        );
+        if (needsLibraryRefresh) {
+          void useStore.getState().refresh().catch(() => {});
+        }
+      }
       const active = Object.values(tasks).filter(
         (t) => !t.finished && !t.error,
       );
@@ -598,14 +613,7 @@ export function App() {
     Promise.all([
       image.decode().catch(() => {}),
       desktop
-        ? s
-            .refresh()
-            .then(() => {
-              // 启动即预热 OptiFine 与加载器索引，打开版本安装弹窗直接出结果。
-              void warmOptiFineIndex().catch(() => {});
-              void api("warm_loader_catalogs").catch(() => {});
-            })
-            .catch((e) => s.notify(String(e)))
+        ? s.refresh().catch((e) => s.notify(String(e)))
         : Promise.resolve(),
     ]).finally(() => {
       if (live) R(true);
@@ -705,7 +713,7 @@ export function App() {
     home: <Home />,
     library: <Library importPack={importPack} />,
     instance: <InstanceDetail />,
-    discover: <Discover />,
+    discover: <Discover openDownloadTasks={openDownloads} />,
     workshop: <AgentPanel />,
     news: <News />,
     account: <Accounts />,
@@ -727,9 +735,16 @@ export function App() {
   const uiAlpha = `${uiPercent}%`;
   // 保持视频与静态壁纸的模糊层稳定，滑杆只更新面板色；0% 时完全透出壁纸。
   const uiBlur = uiPercent === 0 ? "0px" : "26px";
-  const isTranslucent =
-    (uiPercent < 92 || s.settings.theme === "liquid") &&
-    (displayedWallpaper?.kind ?? background.kind) !== "plain";
+  const isTranslucent = (displayedWallpaper?.kind ?? background.kind) !== "plain";
+  useEffect(() => {
+    if (splash) return;
+    let raf = requestAnimationFrame(() => getGlassEngine()?.invalidateAll());
+    const settle = setTimeout(() => getGlassEngine()?.invalidateAll(), 240);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(settle);
+    };
+  }, [splash, s.page, s.modal, tasksOpen, holidayEffectsOn, displayedWallpaper?.key, uiAlpha]);
   return (
     <div className={`window-shell ${splash ? "splash-active" : ""}`}>
       <main
@@ -775,7 +790,8 @@ export function App() {
     >
       <Wallpaper
         value={background}
-        effects={holidayEffectsOn}
+        effects={holidayEffectsOn && !splash}
+        paused={splash}
         isHome={s.page === "home"}
         appRoot={appRoot}
         onActiveChange={setDisplayedWallpaper}
@@ -785,7 +801,7 @@ export function App() {
       <HolidayAtmosphere
         holidayId={activeHolidayId}
         accent={everydayAccent}
-        enabled={effectsOn}
+        enabled={effectsOn && !splash}
         appRoot={appRoot}
         page={s.page}
       />
@@ -851,10 +867,6 @@ export function App() {
           aria-hidden={!navOpen}
           ref={navRoot}
         >
-          <span className="liquid-selection" aria-hidden="true">
-            <i />
-            <i />
-          </span>
           <HolidayIslandDecor
             holidayId={activeHolidayId}
             effectsOn={holidayEffectsOn}
@@ -889,42 +901,48 @@ export function App() {
           })}
         </nav>
       </div>
-      <MotionPage id={s.page}>
-        <Suspense
-          fallback={
-            <div
-              className="page-load-skeleton"
-              role="status"
-              aria-label="正在加载页面"
-            >
-              <Skeleton />
-              <Skeleton />
-              <Skeleton />
-            </div>
+      <GlassSceneVisible.Provider value={!splash}>
+        <MovingWallpaper.Provider
+          value={
+            displayedWallpaper?.kind === "video" ||
+            (holidayEffectsOn && !!displayedWallpaper?.holidayId)
           }
         >
-          {screen[s.page]}
-        </Suspense>
-      </MotionPage>
-      {tasksOpen && <DownloadTasks onClose={() => TasksOpen(false)} />}
-      <AppTaskbar
-        activeHoliday={activeHoliday}
-        openDownloads={openDownloads}
-        importPack={importPack}
-      />
-      {drag && (
-        <div className="drop-overlay">
-          <Upload size={40} />
-          <h2>松开以安装整合包</h2>
-          <p>.zip / .mrpack / .curseforge</p>
-        </div>
-      )}
-      <Modals />
-      <DiagnosisPopup />
-      {s.settings.theme === "liquid" && (
-        <LiquidGlass ready={ready && !splash} />
-      )}
-      <Assistant ready={ready && !splash} />
+          <MotionPage id={s.page}>
+            <Suspense
+              fallback={
+                <div
+                  className="page-load-skeleton"
+                  role="status"
+                  aria-label="正在加载页面"
+                >
+                  <Skeleton />
+                  <Skeleton />
+                  <Skeleton />
+                </div>
+              }
+            >
+              {screen[s.page]}
+            </Suspense>
+          </MotionPage>
+          {tasksOpen && <DownloadTasks onClose={() => TasksOpen(false)} />}
+          <AppTaskbar
+            activeHoliday={activeHoliday}
+            openDownloads={openDownloads}
+            importPack={importPack}
+          />
+          {drag && (
+            <div className="drop-overlay">
+              <Upload size={40} />
+              <h2>松开以安装整合包</h2>
+              <p>.zip / .mrpack / .curseforge</p>
+            </div>
+          )}
+          <Modals />
+          <DiagnosisPopup />
+          <Assistant ready={ready && !splash} />
+        </MovingWallpaper.Provider>
+      </GlassSceneVisible.Provider>
       <Toast />
       <AppCompletions />
       <ReleaseNotices ready={ready && !splash} />

@@ -2,6 +2,37 @@ import { create } from "zustand";
 import { FormattedAnswer } from "../assistant/FormattedAnswer";
 import { Button, Modal } from "../../components/ui";
 import { useStore, guarded } from "../../store";
+export function diagnosisAssistantMessage(event) {
+  if (!event) return null;
+  const reason = typeof event.reason === "string" ? event.reason.trim() : "";
+  if (event.status === "done" && event.report) {
+    const heading = event.autoDiagnosis
+      ? reason
+        ? `## 游戏异常退出 · AI 分析（${reason}）`
+        : "## 游戏异常退出 · AI 分析"
+      : "## 日志分析";
+    return {
+      role: "assistant",
+      content: `${heading}\n\n${event.report}`,
+      createdAt: Date.now(),
+    };
+  }
+  if (event.autoDiagnosis && event.status === "error") {
+    const detail = event.error || "日志分析未完成，请重试";
+    const heading = reason
+      ? `## 游戏异常退出 · 分析未完成（${reason}）`
+      : "## 游戏异常退出 · 分析未完成";
+    return {
+      role: "assistant",
+      content: `${heading}\n\n${detail}`,
+      createdAt: Date.now(),
+      status: "error",
+      error: detail,
+    };
+  }
+  return null;
+}
+
 export const useDiagnosis = create((set) => ({
   event: null,
   automaticResult: null,
@@ -10,21 +41,24 @@ export const useDiagnosis = create((set) => ({
   unread: false,
   markRead: () => set({ unread: false }),
   receive: (event) =>
-    set((s) => ({
-      event: {
+    set((s) => {
+      const nextEvent = {
         ...s.event,
         ...event,
         autoDiagnosis: event.autoDiagnosis === true,
         error: event.error,
         report: event.status === "analyzing" ? undefined : event.report,
-      },
-      open: event.autoDiagnosis !== true,
-      ...(event.autoDiagnosis === true &&
-      ["done", "error"].includes(event.status)
-        ? { automaticResult: { ...s.event, ...event } }
-        : {}),
-      unread: true,
-    })),
+      };
+      return {
+        event: nextEvent,
+        open: event.autoDiagnosis !== true,
+        ...(event.autoDiagnosis === true &&
+        ["done", "error"].includes(event.status)
+          ? { automaticResult: nextEvent }
+          : {}),
+        unread: true,
+      };
+    }),
   close: () => set({ open: false }),
 }));
 export function DiagnosisPopup() {
@@ -38,9 +72,19 @@ export function DiagnosisPopup() {
       }
       onClose={close}
       footer={
-        <Button primary onClick={close}>
-          知道了
-        </Button>
+        <>
+          <Button
+            onClick={() => {
+              close();
+              window.dispatchEvent(new Event("kynex-open-assistant"));
+            }}
+          >
+            去 AI 助手查看
+          </Button>
+          <Button primary onClick={close}>
+            知道了
+          </Button>
+        </>
       }
     >
       <DiagnosisResult event={event} />

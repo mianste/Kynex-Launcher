@@ -19,17 +19,6 @@
   outline: none;
   
 }
-.app .choice-trigger svg { transition: transform 160ms var(--motion-ease); }
-.app .choice-trigger.open svg { transform: rotate(180deg); }
-.app .choice-popover {
-  animation: none;
-  opacity: 1;
-  transform: none;
-  /* The menu and the page cutout must paint together from the first frame.
-     A fade from zero opacity exposes a wallpaper-shaped hole underneath. */
-  transition: none;
-}
-.app .choice-option { transition: background-color 100ms, color 100ms; }
 .app .choice-option[data-active="true"] {
   background: color-mix(in srgb, var(--accent) 20%, var(--glass));
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
@@ -37,7 +26,6 @@
 .app .choice-selected-mark {
   flex: none;
   color: var(--accent);
-  animation: kxl-state-enter 160ms var(--motion-ease);
 }
 .app :is(.assistant-message, .assistant-history-list, .assistant-images figure, .ai-connection-result) {
   animation: kxl-content-enter 160ms var(--motion-ease);

@@ -1,7 +1,7 @@
 /* All material colours are resolved where the opacity slider is applied. */
 .app {
   --control-selected: color-mix(in srgb, var(--accent) calc(var(--ui-alpha) * 0.24), var(--glass));
-  --control-hover: color-mix(in srgb, var(--surface) var(--ui-alpha), transparent);
+  --control-hover: var(--panel-fill);
   --accent-low: color-mix(in srgb, var(--accent) calc(var(--ui-alpha) * 0.19), transparent);
   --glass-highlight: color-mix(in srgb, var(--surface) calc(var(--ui-alpha) * 0.12), transparent);
   --reading-surface: var(--glass);
@@ -40,10 +40,12 @@
 :root[data-theme] .app .btn.primary:hover {
   background: color-mix(in srgb, var(--accent) var(--ui-alpha), transparent);
 }
-:root[data-theme] .app .switch { background: var(--glass); }
-:root[data-theme] .app .switch.on { background: var(--control-selected); }
-:root[data-theme] .app .settings-page :is(.setting-control, .window-size-control, .window-presets) button {
-  background: var(--glass);
+:root[data-theme] .app :is(.input, textarea),
+:root[data-theme] .app .settings-page :is(.setting-control, .window-size-control, .window-presets, .theme-choices) button:not(.on) {
+  background: var(--field-fill);
+}
+.app .top-navigation {
+  --glass: var(--island-fill);
 }
 .app .wardrobe-camera > span { background: var(--glass); }
 .app .wardrobe-page :is(button, [role="tab"], .wardrobe-account, .wardrobe-eyebrow) {
@@ -66,98 +68,11 @@
   -webkit-backdrop-filter: blur(var(--ui-blur));
 }
 
-/* Text stays crisp over translucent wallpapers using polarity-matched optical contrast shadows. */
-.app [data-adaptive-ink="true"] {
-  color: var(--adaptive-ink) !important;
-  -webkit-text-stroke: 0;
-  text-shadow: none;
-  /* Ink changes must not tween through unreadable grey between black and white. */
-  transition: none;
-}
-.app[data-translucent="true"] {
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  --text2: color-mix(in srgb, var(--text) 92%, transparent);
-  --text3: color-mix(in srgb, var(--text) 86%, transparent);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 48%);
-}
-:root[data-theme="light"] .app[data-translucent="true"] {
-  text-shadow: none;
-}
-.app[data-translucent="true"] [data-fixed-ink] {
-  text-shadow: none;
-}
-.app[data-translucent="true"] [data-adaptive-ink="true"][data-adaptive-polarity="light"] {
-  text-shadow: 0 1px 2px rgb(0 0 0 / 56%);
-}
-.app[data-translucent="true"]
-  [data-adaptive-ink="true"][data-adaptive-polarity="light"][data-adaptive-mixed="true"] {
-  text-shadow:
-    0 1px 2px rgb(0 0 0 / 82%),
-    0 0 4px rgb(0 0 0 / 44%);
-}
-.app[data-translucent="true"] [data-adaptive-ink="true"][data-adaptive-polarity="dark"] {
-  text-shadow: none;
-}
-.app[data-translucent="true"]
-  [data-adaptive-ink="true"][data-adaptive-polarity="dark"][data-adaptive-mixed="true"] {
-  text-shadow: 0 1px 1px rgb(255 255 255 / 28%);
-}
-.app[data-translucent="true"]
-  :is(
-    [data-adaptive-ink="true"][data-adaptive-surface="solid"],
-    .btn.primary,
-    .btn.primary[data-adaptive-ink="true"],
-    .chip.on,
-    .chip.on[data-adaptive-ink="true"]
-  ) {
-  text-shadow: none;
-}
-.app[data-translucent="true"]
-  button[data-adaptive-ink="true"][data-adaptive-polarity="light"]:not([data-adaptive-surface="solid"]):not(.primary)
-  svg {
-  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 48%));
-}
-.app[data-translucent="true"]
-  button[data-adaptive-ink="true"][data-adaptive-polarity="dark"]
-  svg,
-.app[data-translucent="true"]
-  button:is(.primary, [data-adaptive-surface="solid"])[data-adaptive-ink="true"]
-  svg {
-  filter: none;
-}
-.app[data-translucent="true"] .btn:disabled {
-  opacity: 0.68;
-}
-.app button[data-adaptive-ink="true"] {
-  transition: transform var(--motion-fast) var(--motion-emphasized),
-    translate var(--motion-fast) var(--motion-emphasized),
-    rotate var(--motion-fast) var(--motion-emphasized),
-    scale var(--motion-fast) var(--motion-spring),
-    background-color var(--motion-fast), border-color var(--motion-fast),
-    box-shadow var(--motion-fast), filter var(--motion-fast);
-}
-.app button[data-adaptive-ink="true"] :is(span, b, strong, small, code) {
-  color: inherit !important;
-  text-shadow: inherit;
-}
-.app :is(input, textarea)[data-adaptive-ink]::placeholder {
-  color: var(--adaptive-ink);
-  opacity: 0.86;
-}
 .app :is(.resource-row small, .project-meta, .project-original-description,
   .resource-version-row-meta, .resource-version-list-heading > span,
   .wardrobe-setting-panel p, .wardrobe-model-tip,
   .choice-hint, .choice-option-hint) { font-size: 12px; line-height: 1.5; }
 .app .home-header :is(h1, p) { color: var(--text); text-shadow: none; }
-
-/* The menu uses the theme opacity. Keep its surface stable while it opens. */
-:root[data-theme] .app .choice-popover[role="listbox"] {
-  background: var(--glass);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  isolation: isolate;
-}
 
 /* The outer page owns scrolling and top spacing. */
 .app .news-page {
@@ -199,10 +114,9 @@
   border: 1px solid color-mix(in srgb, currentColor 65%, transparent);
   border-radius: 4px;
   background: var(--glass);
-  color: var(--adaptive-ink, var(--text));
+  color: var(--fixed-ink);
   vertical-align: -0.18em;
   cursor: pointer;
-  transition: background-color var(--motion-feedback), border-color var(--motion-feedback);
 }
 .app :where(input[type="radio"]) { border-radius: 50%; }
 .app :where(input[type="checkbox"], input[type="radio"]):is(:checked, :indeterminate) {

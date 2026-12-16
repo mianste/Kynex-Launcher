@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../store", () => ({ useStore: vi.fn(), guarded: vi.fn() }));
-import { useDiagnosis } from "./AiDiagnosis";
+import { useDiagnosis, diagnosisAssistantMessage } from "./AiDiagnosis";
 
 describe("自动分析结果弹窗", () => {
   beforeEach(() =>
@@ -45,5 +45,45 @@ describe("自动分析结果弹窗", () => {
       .receive({ status: "analyzing", reason: "手动日志" });
     expect(useDiagnosis.getState().open).toBe(true);
     expect(useDiagnosis.getState().event.autoDiagnosis).toBe(false);
+  });
+  it("自动报错弹窗的完成与失败结果都会生成可写入 AI 助手对话的记录", () => {
+    expect(
+      diagnosisAssistantMessage({
+        autoDiagnosis: true,
+        status: "analyzing",
+        reason: "游戏退出（代码 1）",
+      }),
+    ).toBe(null);
+    const done = diagnosisAssistantMessage({
+      autoDiagnosis: true,
+      status: "done",
+      reason: "游戏退出（代码 1）",
+      report: "缺少 Fabric API",
+    });
+    expect(done).toMatchObject({
+      role: "assistant",
+      content: "## 游戏异常退出 · AI 分析（游戏退出（代码 1））\n\n缺少 Fabric API",
+    });
+    const failed = diagnosisAssistantMessage({
+      autoDiagnosis: true,
+      status: "error",
+      reason: "游戏退出（代码 1）",
+      error: "模型连接超时",
+    });
+    expect(failed).toMatchObject({
+      role: "assistant",
+      status: "error",
+      error: "模型连接超时",
+      content: "## 游戏异常退出 · 分析未完成（游戏退出（代码 1））\n\n模型连接超时",
+    });
+    const manual = diagnosisAssistantMessage({
+      autoDiagnosis: false,
+      status: "done",
+      report: "手动分析报告",
+    });
+    expect(manual).toMatchObject({
+      role: "assistant",
+      content: "## 日志分析\n\n手动分析报告",
+    });
   });
 });

@@ -38,12 +38,6 @@ button:not(:disabled):active {
     border-color var(--motion-fast),
     box-shadow var(--motion-normal);
 }
-.switch i {
-  transition: transform var(--motion-normal) var(--motion-spring);
-}
-.switch {
-  transition: background-color var(--motion-normal);
-}
 .page-content {
   animation: none;
 }
@@ -69,7 +63,7 @@ button:not(:disabled):active {
   will-change: opacity;
 }
 :root[data-theme] .app[data-default-wallpaper] > .scrim {
-  background: color-mix(in srgb, var(--bg) calc(var(--ui-alpha) * 0.98), transparent);
+  background: var(--wallpaper-shade);
   opacity: 1;
 }
 :root[data-theme] .app.page-home[data-default-wallpaper] > .scrim {

@@ -871,45 +871,43 @@
   background: currentColor;
 }
 :root[data-theme="light"] .settings-page {
-  --settings-ink: #243f51;
-  --settings-edge: #91a8b9;
+  --settings-ink: var(--fixed-ink);
+  --settings-edge: var(--line);
 }
 :root[data-theme="light"] .settings-page .btn,
 :root[data-theme="light"] .settings-page .theme-choices button,
 :root[data-theme="light"] .settings-page .window-presets button {
-  color: var(--settings-ink);
-  background: #fafdff;
-  border: 1px solid var(--settings-edge);
-  box-shadow:
-    0 2px 4px rgb(37 62 79 / 9%),
-    inset 0 1px 0 #fff;
+  color: var(--fixed-ink);
+  background: var(--field-fill);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
   font-weight: 600;
 }
 :root[data-theme="light"] .settings-page .btn:hover,
 :root[data-theme="light"] .settings-page .theme-choices button:hover,
 :root[data-theme="light"] .settings-page .window-presets button:hover {
-  background: #e3edf4;
-  border-color: #58798f;
+  background: var(--control-hover);
+  border-color: var(--control-selected-edge);
 }
 :root[data-theme="light"] .settings-page .theme-choices button.on,
 :root[data-theme="light"] .settings-page .window-presets button.on,
 :root[data-theme="light"] .settings-page .settings-nav button.on {
-  background: #d7e8f1;
-  color: #153f58;
-  border: 1px solid #789aaf;
-  box-shadow: inset 0 1px 0 #ffffffc0;
+  background: var(--control-selected);
+  color: var(--fixed-ink);
+  border: 1px solid var(--control-selected-edge);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
 }
 :root[data-theme="light"] .settings-page .settings-nav button {
-  color: #304e62;
+  color: var(--fixed-ink);
 }
 :root[data-theme="light"] .settings-page .settings-nav button:hover {
-  background: #f5faffb3;
+  background: var(--control-hover);
 }
 :root[data-theme="light"] .settings-page .input,
 :root[data-theme="light"] .settings-page .search {
   background: var(--glass);
-  border-color: #a8bccb;
-  color: #243f51;
+  border-color: var(--line);
+  color: var(--fixed-ink);
 }
 :root[data-theme="light"] .settings-page .btn.primary {
   background: #27576e;
@@ -1099,9 +1097,6 @@
 .app .music-panel.platform-mode {
   transform: none;
   animation: none;
-}
-.app .switch i {
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .app .instance-select-menu {
   animation: fluent-pop-in 160ms var(--motion-fluent) both;
@@ -1503,7 +1498,7 @@
   height: 184px;
   flex: none;
 }
-.app button.on:not(.switch),
+.app button.on,
 .app button[aria-selected="true"],
 .app button[aria-pressed="true"] {
   background: var(--control-selected) !important;
@@ -1619,7 +1614,6 @@
 .choice-trigger > svg {
   flex: none;
   color: var(--text2);
-  transition: transform 160ms var(--motion-fluent);
 }
 .choice-trigger.open > svg {
   transform: rotate(180deg);
@@ -1652,7 +1646,6 @@
   box-shadow:
     0 14px 42px rgb(0 0 0 / 22%),
     inset 0 1px 0 var(--glass-highlight);
-  animation: choice-in 150ms var(--motion-fluent);
 }
 .choice-popover::-webkit-scrollbar {
   width: 8px;
@@ -1778,16 +1771,6 @@
 .setting-row-controls .drop-up {
   flex: 1;
 }
-@keyframes choice-in {
-  from {
-    opacity: 0;
-    transform: translateY(-3px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 .native-qr {
   display: grid;
   place-items: center;
@@ -1836,11 +1819,11 @@
 /* Resolve opacity-dependent colors on the node that owns --ui-alpha.
    Inherited colors resolved on :root would otherwise lag behind the slider. */
 .app {
-  --glass: color-mix(in srgb, var(--surface) var(--ui-alpha), transparent);
+  --glass: var(--panel-fill);
   --glass-thin: var(--glass);
   --glass-medium: var(--glass);
   --glass-thick: var(--glass);
-  --control-bg: var(--glass);
+  --control-bg: var(--field-fill);
   --control-hover: color-mix(in srgb, var(--surface) min(100%, calc(var(--ui-alpha) + 8%)), transparent);
   -webkit-text-stroke: 0;
   text-shadow: none;
@@ -1957,11 +1940,6 @@
   line-height: 1.5;
 }
 .app .other-games-title > span { font-size: 12px; }
-.app [data-adaptive-ink="true"] {
-  color: var(--adaptive-ink) !important;
-  -webkit-text-stroke: 0;
-  text-shadow: 0 1px 1px var(--adaptive-edge);
-}
 
 /* Page headings are removed; only the existing search/action toolbar remains. */
 .app .page-head {
@@ -2092,27 +2070,36 @@
 }
 
 
-/* 启动页隐藏滚动条，滚轮/键盘滚动保持可用。 */
+/* 启动页完全隐藏所有滚动条。 */
+html:has(.app.page-home),
+body:has(.app.page-home),
+.window-shell:has(.app.page-home),
 .app.page-home,
+.app.page-home .page-content,
 .app.page-home .home-layout,
 .app.page-home .home-dashboard,
-.app.page-home .home-layout * {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+.app.page-home * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
 }
+html:has(.app.page-home),
+body:has(.app.page-home),
+.window-shell:has(.app.page-home),
+.app.page-home,
+.app.page-home .page-content {
+  overflow: hidden !important;
+}
+.app.page-home .home-layout {
+  overflow: visible !important;
+}
+html:has(.app.page-home)::-webkit-scrollbar,
+body:has(.app.page-home)::-webkit-scrollbar,
+.window-shell:has(.app.page-home)::-webkit-scrollbar,
+.app.page-home::-webkit-scrollbar,
 .app.page-home *::-webkit-scrollbar {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
-}
-html:has(.app.page-home),
-body:has(.app.page-home) {
-  scrollbar-width: none;
-}
-.app [data-adaptive-ink=true] {
-  text-shadow:
-    0 1px 2px var(--adaptive-edge),
-    0 0 1px var(--adaptive-edge);
 }
 
 

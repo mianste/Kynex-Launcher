@@ -1,3 +1,4 @@
+import { ChoiceInput } from "../../components/ui/LiquidInputs";
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
@@ -423,7 +424,7 @@ export function AgentPanel() {
               ))}
             </div>
             <label className="agent-automatic">
-              <input
+              <ChoiceInput
                 type="checkbox"
                 checked={automatic}
                 onChange={(e) => Automatic(e.target.checked)}

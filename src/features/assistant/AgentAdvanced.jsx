@@ -1,3 +1,4 @@
+import { ChoiceInput } from "../../components/ui/LiquidInputs";
 import { useEffect, useRef, useState } from "react";
 import { LayoutGrid, Share2 } from "lucide-react";
 import { Button, Modal } from "../../components/ui";
@@ -492,7 +493,7 @@ export function AgentAdvanced({ task, group }) {
                       <p key={i}>{v}</p>
                     ))}
                     <label>
-                      <input
+                      <ChoiceInput
                         type="checkbox"
                         checked={drop}
                         onChange={(e) => Drop(e.target.checked)}
@@ -505,7 +506,7 @@ export function AgentAdvanced({ task, group }) {
                   <p key={i}>{v}</p>
                 ))}
                 <label>
-                  <input
+                  <ChoiceInput
                     type="checkbox"
                     checked={copyConfigs}
                     onChange={(e) => CC(e.target.checked)}
@@ -513,7 +514,7 @@ export function AgentAdvanced({ task, group }) {
                   复制可以沿用的设置
                 </label>
                 <label>
-                  <input
+                  <ChoiceInput
                     type="checkbox"
                     checked={copySaves}
                     onChange={(e) => CS(e.target.checked)}
@@ -608,7 +609,7 @@ export function AgentAdvanced({ task, group }) {
                 ["high", "高配"],
               ].map(([id, label]) => (
                 <label key={id}>
-                  <input
+                  <ChoiceInput
                     type="radio"
                     name={`performance-${task.id}`}
                     checked={preset === id}
@@ -619,7 +620,7 @@ export function AgentAdvanced({ task, group }) {
               ))}
             </div>
             <label>
-              <input
+              <ChoiceInput
                 type="checkbox"
                 checked={installMods}
                 onChange={(e) => IM(e.target.checked)}

@@ -25,6 +25,9 @@ final class NetworkFailureTest {
 
     @Test void translatesWrappedHostErrorsAndPreservesOtherErrors() {
         assertTrue(NetworkFailure.userMessage(new IOException("request failed", new UnknownHostException("host"))).contains("DNS"));
+        String dependency = NetworkFailure.userMessage(new NetworkFailure.Dependency("neoform.zip",
+            new IOException("下载失败", new SocketTimeoutException())));
+        assertTrue(dependency.contains("neoform.zip") && dependency.contains("超时"));
         assertEquals("游戏文件缺失", NetworkFailure.userMessage(new IOException("游戏文件缺失")));
     }
 }

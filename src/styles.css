@@ -433,35 +433,18 @@ pre {
 .card > p {
   margin: 12px 0;
 }
-.switch {
-  width: 34px;
-  height: 20px;
-  flex: none;
-  border-radius: 15px;
-  padding: 3px;
-  background: var(--line);
-}
-.switch i {
-  display: block;
-  width: 14px;
-  height: 14px;
-  background: var(--text2);
-  border-radius: 50%;
-  transition: transform 180ms;
-}
-.switch.on {
-  background: var(--accent);
-}
-.switch.on i {
-  transform: translateX(14px);
-  background: var(--white);
-}
 .tabs {
   display: flex;
   gap: 4px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 24px;
-  overflow-x: auto;
+  overflow: visible;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .tabs button {
   white-space: nowrap;
@@ -558,8 +541,10 @@ pre {
   font-size: 10px;
   color: var(--text2);
 }
-.taskbar progress {
+.taskbar progress,
+.taskbar .progress-bar {
   width: 130px;
+  height: 4px;
 }
 .taskbar button {
   display: flex;
@@ -585,6 +570,118 @@ progress::-webkit-progress-bar {
 }
 progress::-webkit-progress-value {
   background: var(--accent);
+}
+.progress-bar {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--line) 82%, transparent);
+}
+.progress-bar > i {
+  position: relative;
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 82%, var(--brand-blue, var(--accent))) 0%,
+    var(--accent) 100%
+  );
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+  will-change: width, transform;
+}
+.progress-bar.active > i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 44%) 50%,
+    transparent 100%
+  );
+  animation: kxl-progress-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.app .progress-bar.indeterminate > i,
+.progress-bar.indeterminate > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 38%;
+  transition: none;
+  animation: kxl-progress-indeterminate 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.app .progress-bar.indeterminate > i::after,
+.progress-bar.indeterminate > i::after {
+  display: none;
+  animation: none;
+}
+@keyframes kxl-progress-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes kxl-progress-indeterminate {
+  0% {
+    transform: translateX(-110%) scaleX(0.75);
+  }
+  50% {
+    transform: translateX(90%) scaleX(1.15);
+  }
+  100% {
+    transform: translateX(285%) scaleX(0.8);
+  }
+}
+.download-task-card .progress-bar {
+  margin: 0 0 10px;
+}
+.download-task-icon.active {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  flex-shrink: 0;
+}
+.download-task-icon.active svg {
+  animation: kxl-download-bob 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes kxl-download-bob {
+  0%,
+  100% {
+    transform: translateY(-1.5px);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translateY(2px);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-bar.active > i::after,
+  .progress-bar.indeterminate > i,
+  .download-task-icon.active svg {
+    animation: none;
+  }
+  .progress-bar.indeterminate > i {
+    width: 100%;
+    opacity: 0.45;
+    transform: none;
+  }
 }
 .spin {
   animation: spin 1s linear infinite;
@@ -1250,44 +1347,6 @@ progress::-webkit-progress-value {
   color: var(--text3);
   font-size: 10px;
 }
-.memory-slider input[type="range"] {
-  width: 100%;
-  height: 6px;
-  margin: 4px 0;
-  appearance: none;
-  -webkit-appearance: none;
-  border-radius: 999px;
-  outline: none;
-  cursor: pointer;
-  background: linear-gradient(
-    90deg,
-    var(--accent) 0 var(--fill, 0%),
-    var(--glass) var(--fill, 0%) 100%
-  );
-}
-.memory-slider input[type="range"]::-webkit-slider-thumb {
-  width: 16px;
-  height: 16px;
-  appearance: none;
-  -webkit-appearance: none;
-  border: 3px solid var(--surface);
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-low);
-  cursor: grab;
-}
-.memory-slider input[type="range"]::-webkit-slider-thumb:active {
-  cursor: grabbing;
-}
-.memory-slider input[type="range"]::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border: 3px solid var(--surface);
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-low);
-  cursor: grab;
-}
 .memory-slider-scale {
   display: flex;
   justify-content: space-between;
@@ -1851,7 +1910,8 @@ input[type="checkbox"] {
   }
   .tabs {
     max-width: 100%;
-    overflow-x: auto;
+    overflow: visible;
+    flex-wrap: wrap;
   }
   .namemc-layout,
   .skin-layout,
@@ -2112,10 +2172,15 @@ input[type="checkbox"] {
   background: var(--glass);
   display: grid;
   place-items: center;
-  transition: opacity 220ms ease;
+  will-change: opacity, transform;
+  transform: translateZ(0);
+  transition:
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .splash.exit {
   opacity: 0;
+  transform: scale(1.035) translateZ(0);
   pointer-events: none;
 }
 .splash-grid {
@@ -2139,6 +2204,16 @@ input[type="checkbox"] {
   position: relative;
   text-align: center;
   width: 360px;
+  opacity: 0;
+  transform: scale(0.94) translateZ(0);
+  will-change: transform, opacity;
+  transition:
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.splash.armed .splash-center {
+  opacity: 1;
+  transform: scale(1) translateZ(0);
 }
 .splash-kicker {
   font: 9px var(--mono);
@@ -2562,56 +2637,158 @@ input[type="checkbox"] {
   height: 100% !important;
 }
 .kxl-mark {
+  position: relative;
   width: 244px;
+  height: 244px;
   border-radius: 22%;
   overflow: hidden;
   color: var(--brand-green);
 }
+.kxl-mark-static {
+  display: block;
+  object-fit: contain;
+}
+.kxl-mark.animated {
+  contain: layout style paint;
+  isolation: isolate;
+  transform: translateZ(0);
+}
+.kxl-mark .prism-facets,
+.kxl-mark .prism-base,
+.kxl-mark .prism-outline,
+.kxl-mark .prism-sweep-mask {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .kxl-mark .prism-facets,
 .kxl-mark .prism-outline,
-.kxl-mark .prism-sweep {
+.kxl-mark .prism-sweep-mask {
   display: none;
 }
 .animated .prism-base {
+  display: block;
+  object-fit: contain;
   opacity: 0;
-  animation: prism-base-in 280ms 1160ms forwards;
+  transform: translateZ(0);
+  will-change: opacity;
+}
+.animated.playing .prism-base {
+  animation: prism-base-in 320ms cubic-bezier(0.22, 1, 0.36, 1) 740ms forwards;
 }
 .animated .prism-facets {
   display: block;
 }
 .animated .prism-facet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   opacity: 0;
-  animation: prism-facet-in 260ms ease-out forwards;
+  transform: translateZ(0);
+  will-change: opacity, transform;
+}
+.animated.playing .prism-facet {
+  animation: prism-facet-in 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .animated .facet-0 {
-  animation-delay: 280ms;
+  clip-path: polygon(
+    14.67% 17.62%,
+    20.02% 13.72%,
+    37.32% 24.16%,
+    37.32% 41.47%,
+    37.88% 58.53%,
+    37.88% 80.06%,
+    20.02% 89.95%,
+    14.67% 82.46%
+  );
+  animation-delay: 160ms;
 }
 .animated .facet-1 {
-  animation-delay: 540ms;
+  clip-path: polygon(
+    37.88% 41.31%,
+    64.04% 17.86%,
+    87.4% 13.32%,
+    87.4% 26%,
+    61.4% 51.12%,
+    50.56% 47.85%,
+    37.88% 58.53%
+  );
+  animation-delay: 340ms;
 }
 .animated .facet-2 {
-  animation-delay: 800ms;
+  clip-path: polygon(
+    37.88% 58.53%,
+    50.56% 47.85%,
+    61.4% 51.12%,
+    87.4% 77.03%,
+    87.4% 92.03%,
+    63.8% 85.96%
+  );
+  animation-delay: 520ms;
 }
 .animated .prism-outline {
   display: block;
+  overflow: visible;
 }
 .animated .prism-edge {
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  animation: prism-edge-in 260ms ease-out forwards;
+}
+.animated.playing .prism-edge {
+  animation: prism-edge-in 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .animated .edge-stem {
-  animation-delay: 120ms;
+  animation-delay: 60ms;
 }
 .animated .edge-upper {
-  animation-delay: 380ms;
+  animation-delay: 220ms;
 }
 .animated .edge-lower {
-  animation-delay: 640ms;
+  animation-delay: 380ms;
+}
+.animated .prism-sweep-mask {
+  display: block;
+  overflow: hidden;
+  clip-path: polygon(
+    14.67% 17.62%,
+    20.02% 13.72%,
+    37.32% 24.16%,
+    37.32% 41.47%,
+    37.88% 41.31%,
+    64.04% 17.86%,
+    87.4% 13.32%,
+    87.4% 26%,
+    61.4% 51.12%,
+    87.4% 77.03%,
+    87.4% 92.03%,
+    63.8% 85.96%,
+    37.88% 58.53%,
+    37.88% 80.06%,
+    20.02% 89.95%,
+    14.67% 82.46%
+  );
 }
 .animated .prism-sweep {
-  display: block;
-  animation: prism-shine 280ms 1380ms forwards;
+  position: absolute;
+  top: -25%;
+  left: -55%;
+  width: 42%;
+  height: 150%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 62%) 50%,
+    transparent 100%
+  );
+  transform: translate3d(0, 0, 0) rotate(-22deg);
+  will-change: transform;
+}
+.animated.playing .prism-sweep {
+  animation: prism-shine 460ms cubic-bezier(0.25, 0.8, 0.25, 1) 980ms forwards;
 }
 .splash-monogram {
   font: 600 28px var(--mono);
@@ -2647,6 +2824,9 @@ input[type="checkbox"] {
   background: linear-gradient(90deg, var(--brand-blue), var(--brand-green));
 }
 @keyframes prism-base-in {
+  from {
+    opacity: 0;
+  }
   to {
     opacity: 1;
   }
@@ -2654,24 +2834,34 @@ input[type="checkbox"] {
 @keyframes prism-facet-in {
   from {
     opacity: 0;
-    filter: brightness(0.7);
+    transform: translate3d(0, 6px, 0) scale(0.985);
   }
   to {
     opacity: 1;
-    filter: brightness(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 @keyframes prism-edge-in {
+  from {
+    stroke-dashoffset: 100;
+  }
   to {
     stroke-dashoffset: 0;
   }
 }
 @keyframes prism-shine {
+  from {
+    transform: translate3d(0, 0, 0) rotate(-22deg);
+  }
   to {
-    transform: translateX(2200px) rotate(-22deg);
+    transform: translate3d(420%, 0, 0) rotate(-22deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .splash-center {
+    opacity: 1;
+    transform: none;
+  }
   .animated .prism-base,
   .animated .prism-facet {
     opacity: 1;
@@ -4452,14 +4642,6 @@ body {
 }
 .tabs button.on {
   background: linear-gradient(180deg, var(--accent-low), transparent);
-}
-.switch {
-  border: 1px solid var(--glass-edge);
-  background: var(--glass-thick);
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 24%);
-}
-.switch i {
-  box-shadow: 0 2px 6px rgb(0 0 0 / 34%);
 }
 .instance-select-menu,
 .modal,

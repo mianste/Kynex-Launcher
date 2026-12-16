@@ -12,7 +12,10 @@ final class DesktopInstallTask implements MinecraftInstaller.Progress {
     private final JsonObject request;
     private final Consumer<JsonObject> publishEvent;
     private volatile boolean cancelled;
+    private boolean started;
     private boolean committed;
+    private boolean finished;
+    private Thread runner;
 
     DesktopInstallTask(String action, JsonObject request, Consumer<JsonObject> publishEvent) {
         this.action = action;
@@ -22,9 +25,37 @@ final class DesktopInstallTask implements MinecraftInstaller.Progress {
 
     String id() { return id; }
 
-    synchronized boolean cancel() {
-        if (committed) return false;
-        cancelled = true;
+    synchronized void attachThread() throws IOException {
+        if (cancelled) throw new IOException("下载已取消");
+        started = true;
+        runner = Thread.currentThread();
+    }
+
+    synchronized void detachThread() {
+        runner = null;
+    }
+
+    boolean cancel() {
+        boolean finishQueued = false;
+        boolean notifyCancelling = false;
+        Thread active = null;
+        synchronized (this) {
+            if (committed || finished) return false;
+            boolean newlyCancelled = !cancelled;
+            cancelled = true;
+            active = runner;
+            if (newlyCancelled) {
+                if (!started) {
+                    finished = true;
+                    finishQueued = true;
+                } else {
+                    notifyCancelling = true;
+                }
+            }
+        }
+        if (active != null) active.interrupt();
+        if (finishQueued) emitFinish("", "下载已取消");
+        else if (notifyCancelling) update("正在取消", 0, 1, "正在停止任务并清理临时文件");
         return true;
     }
 
@@ -56,6 +87,15 @@ final class DesktopInstallTask implements MinecraftInstaller.Progress {
     }
 
     void finish(String displayName, String error) {
+        synchronized (this) {
+            if (finished) return;
+            finished = true;
+            runner = null;
+        }
+        emitFinish(displayName, error);
+    }
+
+    private void emitFinish(String displayName, String error) {
         boolean launch = action.equals("launch");
         boolean download = action.equals("download_resource_file");
         boolean exporting = action.equals("export_pack");

@@ -103,6 +103,14 @@ describe("assistant session history", () => {
     expect(autoTitle([{ role: "user", content: "中".repeat(30) }])).toBe(
       "中".repeat(24),
     );
+    expect(
+      autoTitle([
+        {
+          role: "assistant",
+          content: "## 游戏异常退出 · AI 分析（代码 1）\n\n缺少前置模组",
+        },
+      ]),
+    ).toBe("游戏异常退出 · AI 分析（代码 1）");
     expect(autoTitle([])).toBe("新对话");
   });
   it("renames and deletes without changing other sessions", () => {

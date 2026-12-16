@@ -4,8 +4,6 @@ const WAVE_SELECTOR = [
   ".chip",
   ".nav > button",
   ".settings-nav button",
-  ".choice-trigger",
-  ".choice-option",
   ".taskbar button",
   ".music-main",
   ".music-quick-play",
@@ -14,9 +12,6 @@ const WAVE_SELECTOR = [
   ".loader-grid > button",
   ".version-options > button",
   ".home-launch-button",
-  ".home-launch-options",
-  ".home-account-trigger",
-  ".home-menu-row",
   ".theme-choices button",
   ".window-presets button",
   ".music-platform-grid > button",
@@ -35,7 +30,6 @@ const WAVE_SELECTOR = [
 // Subtle magnetic micro-pull (pure motion, zero mouse lighting).
 const MAGNETIC_SELECTOR = [
   ".home-launch-button",
-  ".assistant-orb",
   ".color-dots button",
 ].join(",");
 
@@ -44,16 +38,12 @@ const SPARK_SELECTOR = [
   ".btn.primary",
   ".home-launch-button",
   ".loader-grid > button",
-  ".switch",
   ".color-dots button",
   ".tabs button",
   ".chip",
-  ".choice-option",
   ".settings-nav button",
   ".theme-choices button",
   ".window-presets button",
-  ".home-menu-row",
-  ".resource-enable-button",
   ".toolbox-thread-preset",
   ".music-sidebar button",
 ].join(",");
@@ -71,36 +61,21 @@ const REBOUND_SELECTOR = [
 // Selective jump/hop targets (PURE icon/graphic controls only — NEVER text).
 const SELECTIVE_HOP_CLICK_SELECTOR = [
   ".home-launch-button",
-  ".assistant-orb",
   ".color-dots button",
   ".nav > button",
   ".music-quick-play",
 ].join(",");
 
 const PURE_GRAPHIC_HOP_SELECTOR = [
-  ".assistant-orb",
   ".color-dots button",
   ".music-quick-play",
-].join(",");
-
-const DROPDOWN_TRIGGER_SELECTOR = [
-  ".choice-trigger",
-  ".instance-select-trigger",
-  ".home-account-trigger",
-  ".home-launch-options",
-  ".resource-version-games summary",
 ].join(",");
 
 const SELECTIVE_HOP_HOVER_SELECTOR = [
   ".nav > button",
   ".home-launch-button",
-  ".assistant-orb",
   ".music-edge-dock",
   ".color-dots button",
-  ".choice-trigger",
-  ".instance-select-trigger",
-  ".home-account-trigger",
-  ".resource-version-games summary",
 ].join(",");
 
 const HOP_ICON_SELECTOR = [
@@ -312,22 +287,12 @@ function elasticRebound(el) {
   );
 }
 
-    // Selective hop on icons/graphic controls + tactile hop on dropdown triggers.
+    // Selective hop on icons/graphic controls.
     const onClickHop = (event) => {
       if (reducedMotion()) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
-      const dropdownTrigger = target.closest(DROPDOWN_TRIGGER_SELECTOR);
-      if (
-        dropdownTrigger &&
-        !dropdownTrigger.disabled &&
-        app.contains(dropdownTrigger)
-      ) {
-        hopControl(dropdownTrigger, 4.5);
-        const arrow = dropdownTrigger.querySelector(":scope > svg:last-of-type");
-        if (arrow) hopIcon(arrow, 4, -8);
-        return;
-      }
+      if (target.closest(".choice-trigger, .tabs[data-glass-host]")) return;
       const reboundTarget = target.closest(REBOUND_SELECTOR);
       if (reboundTarget && !reboundTarget.disabled && app.contains(reboundTarget)) {
         elasticRebound(reboundTarget);
@@ -336,7 +301,7 @@ function elasticRebound(el) {
       if (!hopTarget || hopTarget.disabled || !app.contains(hopTarget)) return;
       const icon = hopTarget.querySelector(HOP_ICON_SELECTOR);
       if (hopTarget.matches(PURE_GRAPHIC_HOP_SELECTOR)) {
-        hopControl(hopTarget, hopTarget.matches(".assistant-orb") ? 7 : 5);
+        hopControl(hopTarget, 5);
       } else if (icon) {
         hopIcon(icon, 6, -7);
       }
@@ -355,29 +320,8 @@ function elasticRebound(el) {
         hopControl(lastHoverHost, 5);
         return;
       }
-      if (lastHoverHost.matches(DROPDOWN_TRIGGER_SELECTOR)) {
-        const arrow = lastHoverHost.querySelector(":scope > svg:last-of-type");
-        if (arrow) hopIcon(arrow, 3.5, -6);
-        return;
-      }
       const icon = lastHoverHost.querySelector(HOP_ICON_SELECTOR);
       if (icon) hopIcon(icon, 5, -6);
-    };
-
-    // Checkboxes & radios keep crisp hop + diamond sparks on check.
-    const onChange = (event) => {
-      const target = event.target;
-      if (
-        target instanceof HTMLInputElement &&
-        (target.type === "checkbox" || target.type === "radio") &&
-        app.contains(target)
-      ) {
-        hopControl(target, target.checked ? 6 : 3);
-        if (target.checked) {
-          const r = target.getBoundingClientRect();
-          spawnPrismSparks(app, r.left + r.width / 2, r.top + r.height / 2, 4);
-        }
-      }
     };
 
     // Pure magnetic micro-pull on compact key buttons (no lighting or glow).
@@ -412,7 +356,7 @@ function elasticRebound(el) {
         -1,
         Math.min(1, ((lastClientY - rect.top) / rect.height - 0.5) * 2),
       );
-      const maxShift = activeMagnet.matches(".assistant-orb,.color-dots button")
+      const maxShift = activeMagnet.matches(".color-dots button")
         ? 3.2
         : 2.2;
       activeMagnet.style.setProperty("--kxl-tx", `${(nx * maxShift).toFixed(2)}px`);
@@ -504,7 +448,6 @@ function elasticRebound(el) {
     app.addEventListener("click", feedback);
     app.addEventListener("click", onClickHop);
     app.addEventListener("pointerover", onPointerOver, { passive: true });
-    app.addEventListener("change", onChange);
     app.addEventListener("pointermove", onPointerMove, { passive: true });
     app.addEventListener("pointerleave", onPointerLeave, { passive: true });
     app.addEventListener("pointercancel", onPointerLeave, { passive: true });
@@ -519,7 +462,6 @@ function elasticRebound(el) {
       app.removeEventListener("click", feedback);
       app.removeEventListener("click", onClickHop);
       app.removeEventListener("pointerover", onPointerOver);
-      app.removeEventListener("change", onChange);
       app.removeEventListener("pointermove", onPointerMove);
       app.removeEventListener("pointerleave", onPointerLeave);
       app.removeEventListener("pointercancel", onPointerLeave);

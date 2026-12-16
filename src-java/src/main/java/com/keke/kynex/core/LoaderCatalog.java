@@ -32,13 +32,28 @@ final class LoaderCatalog {
         this.optiFine = optiFine;
     }
 
+    private final java.util.Set<Path> warming = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     JsonObject warm(Path root, boolean mirror) throws InterruptedException {
+        if (!warming.add(root)) return new JsonObject();
+        try { return warmMissing(root, mirror); }
+        finally { warming.remove(root); }
+    }
+
+    private static boolean stale(Path root, String name) throws IOException {
+        Path cache = GameFiles.target(root, "cache/loader-catalogs/" + name);
+        return !Files.isRegularFile(cache)
+            || Files.getLastModifiedTime(cache).toInstant().plus(CACHE_AGE).isBefore(Instant.now());
+    }
+
+    private JsonObject warmMissing(Path root, boolean mirror) throws InterruptedException {
         var work = new java.util.ArrayList<java.util.concurrent.Callable<Object>>();
         for (String loader : java.util.List.of("fabric", "quilt")) {
-            for (String type : java.util.List.of("game", "loader")) work.add(() -> list(root, loader, type, mirror, false));
+            for (String type : java.util.List.of("game", "loader")) work.add(() ->
+                list(root, loader, type, mirror, stale(root, loader + "-" + type + ".json")));
         }
-        work.add(() -> forge.versions(root, "1.20.1", "forge", false));
-        work.add(() -> forge.versions(root, "1.21.1", "neoforge", false));
+        work.add(() -> forge.versions(root, "1.20.1", "forge", mirror, stale(root, "forge-maven.xml")));
+        work.add(() -> forge.versions(root, "1.21.1", "neoforge", mirror, stale(root, "neoforge-maven.xml")));
         work.add(() -> optiFine.warm(root, mirror));
         var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
         int ready = 0;
@@ -57,7 +72,7 @@ final class LoaderCatalog {
         LaunchManifest.safeName(game);
         var result = new JsonArray();
         if (loader.equals("vanilla")) return result;
-        if (loader.equals("forge") || loader.equals("neoforge")) return forge.versions(root, game, loader, refresh);
+        if (loader.equals("forge") || loader.equals("neoforge")) return forge.versions(root, game, loader, mirror, refresh);
         if (loader.equals("optifine")) {
             for (var item : optiFine.versions(root, game, mirror, refresh)) {
                 result.add(required(item.getAsJsonObject(), "value"));
@@ -104,8 +119,8 @@ final class LoaderCatalog {
         Path cache = GameFiles.target(root, "cache/loader-catalogs/" + loader + "-" + type + ".json");
         if (!refresh) {
             try {
-                if (Files.size(cache) <= GameDownloads.DOCUMENT_LIMIT
-                    && Files.getLastModifiedTime(cache).toInstant().plus(CACHE_AGE).isAfter(Instant.now())) {
+                if (Files.size(cache) <= GameDownloads.DOCUMENT_LIMIT && (allowBundled
+                    || Files.getLastModifiedTime(cache).toInstant().plus(CACHE_AGE).isAfter(Instant.now()))) {
                     JsonElement previous = JsonFiles.read(cache);
                     if (valid(previous)) return previous.getAsJsonArray();
                 }
@@ -114,11 +129,7 @@ final class LoaderCatalog {
             }
             if (allowBundled) {
                 JsonArray built = bundled(loader, type);
-                if (built != null) {
-                    try { JsonFiles.atomicWrite(cache, built.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
-                    catch (IOException ignored) { /* The bundled catalogue is enough. */ }
-                    return built.deepCopy();
-                }
+                if (built != null) return built.deepCopy();
             }
         }
         var response = downloads.document(url, mirror, "", LoaderCatalog::valid, () -> false);

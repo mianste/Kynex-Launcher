@@ -7,9 +7,9 @@ export const GUIDE_STEPS = [
   },
   {
     page: "home",
-    selector: ".home-launch-controls",
+    selector: ".home-dock",
     title: "进入游戏",
-    text: "点启动箭头切换版本。左下角可编辑首页组件，点确定应用布局。",
+    text: "点「进入游戏」启动当前版本。右侧圆形箭头可切换版本、进服或打开存档。",
   },
   {
     page: "library",

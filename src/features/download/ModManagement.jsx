@@ -1,9 +1,10 @@
+import { ChoiceInput } from "../../components/ui/LiquidInputs";
 import { useCallback, useEffect, useState, useRef, useId } from "react";
-import { ChevronDown, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, ListChecks, RefreshCw, TriangleAlert } from "lucide-react";
 import { api, desktop, external, pickFile, saveFile } from "../../lib/bridge";
 import { guarded, useStore } from "../../store";
 import { useModUpdateState } from "../../lib/modUpdateState";
-import { hasResourceInstall, resourceInstallKey } from "../../lib/resourceInstallState";
+import { hasResourceInstall, resourceInstallKey, resourceInstallVariant } from "../../lib/resourceInstallState";
 import { Button, Chip, OptionSelect, Modal, Badge } from "../../components/ui";
 import { localizeProject } from "./modLocalization";
 import { ResourceGallery } from "./ResourceGallery";
@@ -38,6 +39,7 @@ export function ResourceVersionPicker({
   pendingInstalls,
   installRevision = 0,
   openSchematic,
+  viewInstall,
 }) {
   const s = useStore();
   const map = kind === "worlds";
@@ -104,9 +106,16 @@ export function ResourceVersionPicker({
     !chosen.gameVersions.includes(targetGame);
   const [requirementResult, Requirements] = useState();
   const [requirementRevision, RetryRequirements] = useState(0);
+  const dependencyHeading = useRef(null);
+  const dependencyHeadingId = useId();
+  const requirementSummaryId = useId();
   const initialInstallRevision = useRef(installRevision);
   const [installing, Installing] = useState(false);
   const [installError, InstallError] = useState("");
+  const versionInProgress = !!viewInstall && !!selected && (
+    pendingInstalls?.get(resourceInstallKey(project, kind, id))?.has(resourceInstallVariant(selected, world)) ||
+    hasResourceInstall(s.tasks, project, kind, id, selected, world)
+  );
   const checkRequirements = desktop && !!chosen && chosen.compatible !== false &&
     !chosen.webOnly && !!id && kind !== "modpacks" && !map;
   const requirementQuery = checkRequirements ? requirementsQuery(query, chosen.id, world) : undefined;
@@ -125,6 +134,8 @@ export function ResourceVersionPicker({
   const requirementError = currentRequirements?.error || "";
   const effectiveWebOnly = webOnlyChosen || !!checkedRequirements?.webOnly;
   const effectiveDownloadable = canDownload && !effectiveWebOnly;
+  const canInstall = !busy && !saving && !installing && effectiveDownloadable &&
+    chosen.compatible !== false && desktop && (kind === "modpacks" || !!id);
   const effectiveManualPage =
     manualPage || (effectiveWebOnly && projectPage ? projectPage : undefined);
   const isDependencyInstalling = (dependency) => {
@@ -143,6 +154,40 @@ export function ResourceVersionPicker({
         hasResourceInstall(s.tasks, depProject, depKind, id) ||
         Boolean(pendingInstalls?.has(resourceInstallKey(depProject, depKind, id))),
     );
+  };
+  const dependencyRows = dependencies.map((dependency) => ({
+    dependency,
+    pending: !dependency.installed && isDependencyInstalling(dependency),
+  })).sort((a, b) => Number(!!a.dependency.installed) - Number(!!b.dependency.installed) || Number(a.pending) - Number(b.pending));
+  const missingRows = checkedRequirements
+    ? dependencyRows.filter(({ dependency, pending: rowPending }) => !dependency.installed && !rowPending)
+    : [];
+  const missing = missingRows.length;
+  const firstDownloadableMissing = missingRows.find(({ dependency }) => !dependency.unavailable)?.dependency;
+  const pending = dependencyRows.filter((row) => row.pending).length;
+  const allReady = checkedRequirements && dependencyRows.length > 0 && missing === 0 && pending === 0;
+  const requirementTone = requirementError ? "error"
+    : missing ? "missing"
+    : requirementBusy ? "checking"
+    : pending ? "pending"
+    : allReady ? "ready" : "";
+  const modRequirementSummary = kind === "mods" && (
+    requirementError ? "无法确认必需前置模组" :
+    requirementBusy ? (dependencies.length ? `正在核对 ${dependencies.length} 个必需前置模组的安装状态…` : "正在检查必需前置模组…") :
+    missing ? `缺少 ${missing} 个必需前置模组` :
+    pending ? `${pending} 个必需前置模组正在后台安装` :
+    allReady ? `已满足全部 ${dependencyRows.length} 个必需前置模组` : ""
+  );
+  const requirementBadge = requirementError ? "检查失败"
+    : missing ? `缺少 ${missing} 项`
+    : requirementBusy ? "核对前置中"
+    : pending ? `安装中 ${pending}`
+    : allReady ? "前置已就绪" : "";
+  const RequirementIcon = missing ? TriangleAlert : requirementError ? CircleAlert : allReady ? Check : ListChecks;
+  const retryRequirements = () => RetryRequirements((n) => n + 1);
+  const showRequirements = () => {
+    dependencyHeading.current?.focus({ preventScroll: true });
+    dependencyHeading.current?.scrollIntoView({ block: "nearest" });
   };
   const capture = () => ({ rows, selected, nextOffset });
   const showDependency = (dependency) => {
@@ -291,55 +336,121 @@ export function ResourceVersionPicker({
       Saving(false);
     }
   }
+  const dependencyDock = (requirementBusy || requirementError || dependencies.length > 0) ? (
+    <section
+      className="resource-dep-dock"
+      aria-labelledby={dependencyHeadingId}
+      data-tone={requirementTone || (requirementBusy ? "checking" : "neutral")}
+      data-missing={!!missing}
+    >
+      <div className="resource-dep-dock-top">
+        <span className="resource-dep-beacon" aria-hidden="true">
+          {requirementBusy ? <RefreshCw className="spin" size={18} /> : <RequirementIcon size={18} />}
+        </span>
+        <div className="resource-dep-dock-copy" id={requirementSummaryId} role="status">
+          <div className="resource-dep-dock-headline">
+            <h3 id={dependencyHeadingId} ref={dependencyHeading} tabIndex={-1}>
+              {requirementError
+                ? "前置检查失败"
+                : requirementBusy
+                  ? (dependencies.length ? `正在核对 ${dependencies.length} 个必需前置…` : "正在检查必需前置…")
+                  : missing
+                    ? `缺少 ${missing} 个必需前置`
+                    : pending
+                      ? `${pending} 个必需前置正在后台安装`
+                      : allReady
+                        ? `必需前置已就绪（${dependencyRows.length} 项）`
+                        : `此版本的必需前置（${dependencies.length} 项）`}
+            </h3>
+            {requirementBadge && (
+              <span className="resource-dep-tag" data-tone={requirementTone || "checking"}>
+                {requirementBadge}
+              </span>
+            )}
+          </div>
+          <p className="resource-dep-dock-sub">
+            {requirementError
+              ? requirementError
+              : requirementBusy
+                ? "正在比对当前实例已安装文件与版本依赖关系…"
+                : missing
+                  ? "缺少必需前置可能导致游戏无法启动或功能失效，建议先一键补齐。"
+                  : pending
+                    ? "前置正在后台安装，现在就可以直接安装此版本。"
+                    : allReady
+                      ? "当前实例已安装匹配版本的前置，可以直接安装。"
+                      : "以下前置为运行此版本所必需。"}
+          </p>
+        </div>
+        <div className="resource-dep-dock-cta">
+          {requirementError ? (
+            <Button onClick={retryRequirements}>重新检查</Button>
+          ) : missing > 0 && firstDownloadableMissing && openDependency ? (
+            <Button
+              className="resource-dep-cta-btn"
+              disabled={installing}
+              onClick={() => showDependency(firstDownloadableMissing)}
+            >
+              {missing === 1 ? "立即下载前置" : `去补齐前置 (${missing})`}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      {!!dependencies.length && (
+        <ul className="resource-dep-rail">
+          {dependencyRows.map(({ dependency: d, pending: dependencyInstalling }, index) => {
+            const status = dependencyInstalling ? "pending" : !checkedRequirements ? "checking" : d.installed ? "installed" : "missing";
+            const statusLabel = {
+              pending: "后台安装中",
+              checking: requirementBusy ? "核对中…" : "待确认",
+              installed: "已安装",
+              missing: d.unavailable ? "暂无匹配版本" : "未安装",
+            }[status];
+            const kindLabel = { mods: "模组", resourcepacks: "资源包", shaderpacks: "光影", datapacks: "数据包" }[d.kind];
+            return (
+              <li className="resource-dep-chip" data-status={status} key={`${d.project_id}:${d.versionId || index}`}>
+                <span className="resource-dep-chip-icon" aria-hidden="true">
+                  {(status === "checking" || status === "pending") && <RefreshCw className="spin" size={14} />}
+                  {status === "installed" && <Check size={14} />}
+                  {status === "missing" && <TriangleAlert size={14} />}
+                </span>
+                <div className="resource-dep-chip-body">
+                  <strong>{d.name || `前置项目 ${d.project_id || d.versionId || ""}`}</strong>
+                  <span className="resource-dep-chip-meta">
+                    <em className="resource-dep-chip-state">{statusLabel}</em>
+                    {kindLabel && <span>· {kindLabel}</span>}
+                  </span>
+                  {status === "missing" && d.unavailable && d.unavailableReason && (
+                    <small>{d.unavailableReason}</small>
+                  )}
+                </div>
+                {checkedRequirements && !d.installed && !d.unavailable && openDependency && (
+                  <Button
+                    className={dependencyInstalling ? "resource-dep-chip-btn" : "resource-dep-chip-btn primary-warn"}
+                    disabled={installing}
+                    onClick={() => showDependency(d)}
+                  >
+                    {dependencyInstalling ? "查看" : "下载前置"}
+                  </Button>
+                )}
+                {checkedRequirements && d.unavailable && d.pageUrl && (
+                  <Button className="resource-dep-chip-btn" disabled={installing} onClick={() => guarded(() => external(d.pageUrl))}>
+                    原页
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  ) : null;
   const requirementContent = (
     <>
-      {requirementBusy && !dependencies.length && <p role="status">正在检查此版本的前置资源…</p>}
-      {requirementError && (
-        <div className="notice error">
-          <span>前置检查失败：{requirementError}</span>
-          <Button onClick={() => RetryRequirements((n) => n + 1)}>
-            重试前置检查
-          </Button>
-        </div>
-      )}
       {webOnlyChosen && (
         <div className="notice" role="status">
           {chosen.webOnlyReason || "作者未开放第三方下载"}
           ，无法通过启动器直接下载，可前往原下载页获取后手动放入对应文件夹。
-        </div>
-      )}
-      {!!dependencies.length && (
-        <div className="field resource-dependency-list">
-          <b>此版本的必需前置</b>
-          {openDependency && effectiveDownloadable && dependencies.some((dependency) => !dependency.installed && !isDependencyInstalling(dependency)) ? (
-            <p>可以先安装此版本。缺少前置时，此资源可能无法正常使用。</p>
-          ) : openDependency && effectiveDownloadable && dependencies.some((dependency) => !dependency.installed && isDependencyInstalling(dependency)) ? (
-            <p>前置正在后台安装，现在就可以直接安装此版本，或退出继续浏览其他资源。</p>
-          ) : null}
-          {dependencies.map((d, index) => {
-            const dependencyInstalling = !d.installed && isDependencyInstalling(d);
-            return (
-              <div className="spread resource-dependency" key={`${d.project_id}:${d.versionId || index}`}>
-                <span>
-                  {d.name || `前置项目 ${d.project_id || d.versionId || ""}`}
-                  {d.kind && ` · ${{
-                    mods: "模组", resourcepacks: "资源包", shaderpacks: "光影", datapacks: "数据包",
-                  }[d.kind] || "资源"}`}
-                  {" · "}{dependencyInstalling ? "正在后台安装"
-                    : !checkedRequirements ? (requirementBusy ? "正在核对安装状态" : "安装状态待确认")
-                    : d.installed ? "已安装匹配版本"
-                    : d.unavailable ? (d.unavailableReason || "暂无适配当前实例的版本")
-                    : "未安装"}
-                </span>
-                {checkedRequirements && !d.installed && !dependencyInstalling && !d.unavailable && openDependency && <Button disabled={installing} onClick={() => showDependency(d)}>
-                  下载前置
-                </Button>}
-                {checkedRequirements && d.unavailable && d.pageUrl && <Button disabled={installing} onClick={() => guarded(() => external(d.pageUrl))}>
-                  查看原页
-                </Button>}
-              </div>
-            );
-          })}
         </div>
       )}
       {visualList && !!notes.length && <h4>使用提示</h4>}
@@ -373,15 +484,31 @@ export function ResourceVersionPicker({
           ? `选择${kind === "shaderpacks" ? "光影" : "材质包"}版本`
           : `选择 ${localizeProject(project).name} 的版本`
       }
-      className={
-        visualList
-          ? `resource-version-modal${hasGallery ? "" : " without-preview"}`
-          : ""
-      }
+      className={[
+        visualList && `resource-version-modal${hasGallery ? "" : " without-preview"}`,
+        kind === "mods" && "resource-mod-picker",
+      ].filter(Boolean).join(" ")}
       onClose={dismiss ?? close}
       closeDisabled={installing}
       footer={
         <>
+          {(missing > 0 || requirementBusy || requirementError) && (
+            <button
+              type="button"
+              className="resource-footer-dep-pill"
+              data-tone={requirementTone}
+              onClick={requirementError ? retryRequirements : showRequirements}
+            >
+              {requirementBusy ? <RefreshCw className="spin" size={14} aria-hidden="true" /> : <RequirementIcon size={14} aria-hidden="true" />}
+              <span>
+                {requirementError
+                  ? "前置检查失败 · 点击重试"
+                  : requirementBusy
+                    ? "正在核对前置…"
+                    : `缺少 ${missing} 项必需前置 · 点击查看`}
+              </span>
+            </button>
+          )}
           <Button disabled={saving || installing} onClick={close}>
             {parentName ? `返回 ${parentName}` : "取消"}
           </Button>
@@ -426,24 +553,21 @@ export function ResourceVersionPicker({
               <Button
                 primary
                 busy={installing}
-                disabled={
-                  busy ||
-                  saving ||
-                  installing ||
-                  !effectiveDownloadable ||
-                  chosen.compatible === false ||
-                  !desktop ||
-                  (kind !== "modpacks" && !id)
-                }
+                disabled={!versionInProgress && !canInstall}
+                aria-describedby={modRequirementSummary ? requirementSummaryId : undefined}
                 onClick={async () => {
-                  Installing(true);
+                  if (versionInProgress) {
+                    viewInstall();
+                    return;
+                  }
+                  if (!viewInstall) Installing(true);
                   InstallError("");
                   try { await install(selected); }
                   catch (error) { InstallError(String(error).replace(/^Error: /, "")); }
-                  finally { Installing(false); }
+                  finally { if (!viewInstall) Installing(false); }
                 }}
               >
-                {kind === "datapacks" && !world ? "下一步：选择存档" : "安装此版本"}
+                {versionInProgress ? "查看下载任务" : kind === "datapacks" && !world ? "下一步：选择存档" : "安装此版本"}
               </Button>
             </>
           )}
@@ -452,6 +576,7 @@ export function ResourceVersionPicker({
     >
       {targetControls}
       {world && <p>目标存档 {world}</p>}
+      {versionInProgress && <p className="notice" role="status">此版本正在后台安装。</p>}
       {installError && <p className="notice error" role="alert">{installError}</p>}
       {warning && (
         <p className="notice" role="status">
@@ -481,6 +606,7 @@ export function ResourceVersionPicker({
                 .join(" · ")}
             </p>
           </div>
+          {dependencyDock}
           <div
             className={`resource-version-columns resource-version-enter${map && !chosen ? " map-version-empty" : ""}${hasGallery ? "" : " without-gallery"}`}
           >
@@ -522,7 +648,7 @@ export function ResourceVersionPicker({
                 >
                   {rows.map((v) => (
                     <label className="resource-version-row" key={v.id}>
-                      <input
+                      <ChoiceInput
                         type="radio"
                         name={versionGroup}
                         value={v.id}
@@ -587,6 +713,15 @@ export function ResourceVersionPicker({
                         </div>
                       )}
                     </dl>
+                    <div className="resource-version-requirements">
+                      {requirementContent}
+                      {mapVersionMismatch && (
+                        <p className="notice" role="status">
+                          当前实例是 Minecraft {targetGame}
+                          ，作者标注的支持版本未包含它。
+                        </p>
+                      )}
+                    </div>
                     <div className="resource-version-games">
                       <h4>支持的游戏版本</h4>
                       <p>
@@ -616,15 +751,6 @@ export function ResourceVersionPicker({
                         <p>{chosen.filename}</p>
                       </div>
                     )}
-                    <div className="resource-version-requirements">
-                      {requirementContent}
-                      {mapVersionMismatch && (
-                        <p className="notice" role="status">
-                          当前实例是 Minecraft {targetGame}
-                          ，作者标注的支持版本未包含它。
-                        </p>
-                      )}
-                    </div>
                   </>
                 ) : (
                   <p>选择版本后查看支持信息和必需前置。</p>
@@ -642,6 +768,7 @@ export function ResourceVersionPicker({
         </div>
       ) : (
         <div className="resource-version-simple resource-version-enter">
+          {dependencyDock}
           <p>请选择要安装的版本。</p>
           {(gameFilter || loaderFilter) && (
             <p className="muted">
@@ -668,6 +795,7 @@ export function ResourceVersionPicker({
           {!busy && !rows.length && !error && nextOffset === null && (
             <p>没有符合筛选条件的版本，请返回下载页调整筛选。</p>
           )}
+          {requirementContent}
           {!!rows.length && rows.length > 1 && (
             <>
               <p className="muted">
@@ -722,7 +850,6 @@ export function ResourceVersionPicker({
               加载更多历史版本
             </Button>
           )}
-          {requirementContent}
         </div>
       )}
     </Modal>

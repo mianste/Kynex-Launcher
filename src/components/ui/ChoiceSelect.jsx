@@ -1,3 +1,5 @@
+import { useDropdown } from "./useDropdown";
+import { GlassPopupAnchor, GlassMenuSurface } from "./LiquidGlass";
 import {
   Children,
   Fragment,
@@ -68,8 +70,11 @@ export function ChoiceSelect({
   function measure() {
     const bounds = trigger.current.getBoundingClientRect();
     const edge = 10;
-    const gap = 6;
-    const requested = Math.min(292, options.length * 44 + 12);
+    const gap = 12;
+    const requested = Math.min(
+      292,
+      options.reduce((total, item) => total + (item.hint ? 60 : 44), 14),
+    );
     const below = innerHeight - bounds.bottom - edge - gap;
     const above = bounds.top - edge - gap;
     const down = below >= Math.min(requested, 190) || below >= above;
@@ -98,87 +103,7 @@ export function ChoiceSelect({
     setActive(index);
     setOpen(true);
   }
-  useLayoutEffect(() => {
-    if (!open || !menu.current) return;
-    const root = document.querySelector(".app");
-    // Opaque menus already cover the page. Cutting a hole beneath them is
-    // unnecessary and can expose wallpaper during compositor updates.
-    const restored = new Map();
-    const shield = () => {
-      // Only mask sibling surfaces. Mutating every descendant creates nested
-      // clipping contexts and can leave blank holes when menus switch quickly.
-      for (const [node, old] of restored)
-        node.style.setProperty("mask-image", old.value, old.priority);
-      restored.clear();
-      if (
-        !menu.current ||
-        !root ||
-        parseFloat(getComputedStyle(root).getPropertyValue("--ui-alpha")) >= 100
-      )
-        return;
-      const width = menu.current.offsetWidth || position.width;
-      const height = menu.current.offsetHeight;
-      const left = position.left;
-      const top = position.down
-        ? position.top
-        : innerHeight - position.bottom - height;
-      const bounds = {
-        left,
-        top,
-        right: left + width,
-        bottom: top + height,
-      };
-      for (const node of root?.querySelectorAll(
-        ":scope > .page-content,:scope > .nav,:scope > .taskbar,:scope > .assistant-panel,:scope > .music-shell,:scope > .overlay,:scope > .onboarding-tour",
-      ) ?? []) {
-        if (node.contains(menu.current)) continue;
-        const r = node.getBoundingClientRect();
-        if (
-          !r.width ||
-          !r.height ||
-          r.left >= bounds.right ||
-          r.right <= bounds.left ||
-          r.top >= bounds.bottom ||
-          r.bottom <= bounds.top
-        )
-          continue;
-        const sx = node.offsetWidth / r.width,
-          sy = node.offsetHeight / r.height;
-        const l = (bounds.left - r.left) * sx,
-          t = (bounds.top - r.top) * sy;
-        const right = (bounds.right - r.left) * sx,
-          bottom = (bounds.bottom - r.top) * sy;
-        const rx = 16 * sx,
-          ry = 16 * sy;
-        const extent = Math.max(innerWidth, innerHeight, r.width, r.height) * 4;
-        restored.set(node, {
-          value: node.style.getPropertyValue("mask-image"),
-          priority: node.style.getPropertyPriority("mask-image"),
-        });
-        // Use a separate alpha mask so the menu intersects with the assistant's
-        // clip-path instead of replacing it. Both cutouts must stay effective.
-        const path = `M ${-extent} ${-extent} H ${extent} V ${extent} H ${-extent} Z M ${l + rx} ${t} H ${right - rx} Q ${right} ${t} ${right} ${t + ry} V ${bottom - ry} Q ${right} ${bottom} ${right - rx} ${bottom} H ${l + rx} Q ${l} ${bottom} ${l} ${bottom - ry} V ${t + ry} Q ${l} ${t} ${l + rx} ${t} Z`;
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${node.offsetWidth}" height="${node.offsetHeight}" viewBox="0 0 ${node.offsetWidth} ${node.offsetHeight}"><path fill="white" fill-rule="evenodd" d="${path}"/></svg>`;
-        node.style.setProperty(
-          "mask-image",
-          `url("data:image/svg+xml,${encodeURIComponent(svg)}")`,
-          "important",
-        );
-      }
-    };
-    shield();
-    const resize = new ResizeObserver(shield);
-    resize.observe(menu.current);
-    const theme = new MutationObserver(shield);
-    if (root)
-      theme.observe(root, { attributes: true, attributeFilter: ["style"] });
-    return () => {
-      resize.disconnect();
-      theme.disconnect();
-      for (const [node, old] of restored)
-        node.style.setProperty("mask-image", old.value, old.priority);
-    };
-  }, [open, position]);
+  const popup = useDropdown(open);
   useLayoutEffect(() => {
     if (!open || !trigger.current) return;
     const place = () => {
@@ -287,6 +212,8 @@ export function ChoiceSelect({
       <button
         type="button"
         ref={trigger}
+        data-glass-host=""
+        data-fixed-ink=""
         role="combobox"
         aria-label={label}
         aria-haspopup="listbox"
@@ -300,18 +227,25 @@ export function ChoiceSelect({
         onBlur={() => setOpen(false)}
         onKeyDown={keyDown}
       >
+        <GlassPopupAnchor popup={popup.glass} />
         <span>
           <b>{options[selected]?.label ?? options[0]?.label ?? "请选择"}</b>
           {options[selected]?.hint && <small>{options[selected].hint}</small>}
         </span>
         <ChevronDown size={15} />
       </button>
-      {open &&
+      {popup.visible &&
         createPortal(
-          <div
+          <GlassMenuSurface
             className="choice-popover"
+            {...popup.props}
+            scrollProps={{
+              ref: menu,
+              role: "listbox",
+              "aria-label": label,
+              id,
+            }}
             data-dir={position.down ? "down" : "up"}
-            ref={menu}
             style={{
               position: "fixed",
               left: position.left,
@@ -320,9 +254,6 @@ export function ChoiceSelect({
               width: position.width,
               maxHeight: position.height,
             }}
-            role="listbox"
-            aria-label={label}
-            id={id}
           >
             {options.map((item, index) => (
               <Fragment key={item.value}>
@@ -334,6 +265,8 @@ export function ChoiceSelect({
                 <div
                   id={`${id}-${index}`}
                   role="option"
+                  data-highlighted={active === index ? "" : undefined}
+                  data-disabled={item.disabled ? "" : undefined}
                   aria-selected={item.value === String(value)}
                   aria-disabled={item.disabled || undefined}
                   data-active={active === index || undefined}
@@ -360,7 +293,7 @@ export function ChoiceSelect({
                 </div>
               </Fragment>
             ))}
-          </div>,
+          </GlassMenuSurface>,
           document.querySelector(".app") ?? document.body,
         )}
     </div>

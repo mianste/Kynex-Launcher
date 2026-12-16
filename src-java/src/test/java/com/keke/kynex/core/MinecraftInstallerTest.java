@@ -69,6 +69,27 @@ final class MinecraftInstallerTest {
     }
 
     @Test
+    void reusesOnlyVerifiedLocalClientsWhenCacheIsMissing(@TempDir Path root) throws Exception {
+        var remote = new Fixture();
+        var installer = new MinecraftInstaller(remote.downloads);
+        var expected = remote.resources.get("/client.jar");
+        var progress = new MinecraftInstaller.Progress() {};
+        var first = installer.install(root, request(), false, progress);
+        Path cache = root.resolve("cache/game-clients/" + sha(expected) + "/client.jar");
+        Files.delete(cache);
+        var second = installer.install(root, request(), false, progress);
+        assertEquals(1, remote.requests.get("piston-data.mojang.com/client.jar"));
+        for (var entry : new JsonObject[]{first, second}) {
+            Path local = Path.of(entry.get("path").getAsString()).resolve("client.jar");
+            assertArrayEquals(expected, Files.readAllBytes(local));
+            Files.write(local, new byte[expected.length]);
+        }
+        installer.install(root, request(), false, progress);
+        assertEquals(2, remote.requests.get("piston-data.mojang.com/client.jar"));
+        assertArrayEquals(expected, Files.readAllBytes(cache));
+    }
+
+    @Test
     void installsLoaderProfilesOverTheOriginalClientAndReusesTheCatalogue(@TempDir Path root) throws Exception {
         var remote = new Fixture();
         var catalog = new LoaderCatalog(remote.downloads);
@@ -110,6 +131,82 @@ final class MinecraftInstallerTest {
         assertEquals(8, metadata.document("https://api.adoptium.net/test", false, "", value -> value.isJsonArray(),
             () -> false).value().getAsJsonArray().get(0).getAsInt());
         assertEquals(2, attempts.get());
+    }
+
+    @Test
+    void retriesSpuriousHttp400And503OnAssetDownloadsWithoutRetrying404(@TempDir Path root) throws Exception {
+        var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        var downloads = new GameDownloads(ignored -> {
+            int call = attempts.incrementAndGet();
+            if (call == 1) throw new GameDownloads.HttpError(400);
+            if (call == 2) throw new GameDownloads.HttpError(503);
+            return new ByteArrayInputStream(bytes("asset payload"));
+        });
+        Path file = root.resolve("asset.bin");
+        downloads.file("https://resources.download.minecraft.net/4e/4ef46fd3165dcd588f4b2d945d4aacca9ad90d42",
+            false, file, sha(bytes("asset payload")), 1024, () -> false);
+        assertEquals("asset payload", Files.readString(file));
+        assertEquals(3, attempts.get());
+
+        var notFoundAttempts = new java.util.concurrent.atomic.AtomicInteger();
+        var missing = new GameDownloads(ignored -> {
+            notFoundAttempts.incrementAndGet();
+            throw new GameDownloads.HttpError(404);
+        });
+        assertThrows(IOException.class, () -> missing.file(
+            "https://resources.download.minecraft.net/4e/missing", false, root.resolve("missing.bin"), "", 1024, () -> false));
+        assertEquals(1, notFoundAttempts.get());
+    }
+
+    @Test
+    void downloadsLargeLoaderInstallerInParallelRangesAndVerifiesSha1(@TempDir Path root) throws Exception {
+        byte[] payload = new byte[2 * 1024 * 1024 + 54321];
+        for (int i = 0; i < payload.length; i++) payload[i] = (byte) ((i * 31 + 7) & 0xFF);
+        String expectedSha = sha(payload);
+        var rangeCalls = new java.util.concurrent.atomic.AtomicInteger();
+        var downloads = new GameDownloads(new GameDownloads.Connection() {
+            @Override public InputStream open(URI address) {
+                throw new AssertionError("Should use parallel ranges instead of single stream");
+            }
+            @Override public GameDownloads.RangeInfo probeRange(URI address, int timeoutMillis) {
+                return new GameDownloads.RangeInfo(address, payload.length);
+            }
+            @Override public GameDownloads.RangeStream openRange(URI address, long start, long end, long size, int timeoutMillis) {
+                rangeCalls.incrementAndGet();
+                int len = (int) (end - start + 1);
+                return new GameDownloads.RangeStream(new ByteArrayInputStream(payload, (int) start, len), null);
+            }
+            @Override public GameDownloads.RangeStream openResolvedRange(GameDownloads.ResolvedEndpoint endpoint, long start, long end, long size, int timeoutMillis) {
+                return openRange(endpoint.origin(), start, end, size, timeoutMillis);
+            }
+        });
+        Path dest = root.resolve("neoforge-installer.jar");
+        var lastTotal = new java.util.concurrent.atomic.AtomicLong();
+        downloads.downloadLarge(
+            "https://maven.neoforged.net/releases/net/neoforged/neoforge/26.1.1.15-beta/neoforge-26.1.1.15-beta-installer.jar",
+            false, dest, expectedSha, GameDownloads.FILE_LIMIT, 8, () -> false, (done, total) -> lastTotal.set(total));
+        assertArrayEquals(payload, Files.readAllBytes(dest));
+        assertEquals(8, rangeCalls.get());
+        assertEquals(payload.length, lastTotal.get());
+    }
+
+    @Test
+    void fallsBackToDomesticMirrorWhenOfficialTimesOut(@TempDir Path root) throws Exception {
+        var hosts = new java.util.ArrayList<String>();
+        var downloads = new GameDownloads(address -> {
+            hosts.add(address.getHost());
+            if ("maven.neoforged.net".equals(address.getHost())) {
+                throw new java.net.SocketTimeoutException("official unreachable without proxy");
+            }
+            return new ByteArrayInputStream(bytes("mirror payload"));
+        });
+        Path dest = root.resolve("installer.jar");
+        downloads.file(
+            "https://maven.neoforged.net/releases/net/neoforged/neoforge/21.8.31/neoforge-21.8.31-installer.jar",
+            false, dest, sha(bytes("mirror payload")), 1024, () -> false);
+        assertEquals("mirror payload", Files.readString(dest));
+        assertTrue(hosts.contains("maven.neoforged.net"));
+        assertTrue(hosts.contains("bmclapi2.bangbang93.com"));
     }
 
     @Test
@@ -208,13 +305,13 @@ final class MinecraftInstallerTest {
             byte[] library = bytes("dependency payload");
             byte[] version = bytes(("""
                 {"id":"%s","mainClass":"game.Main","downloads":{"client":{
-                    "url":"https://piston-data.mojang.com/client.jar","sha1":"%s"
+                    "url":"https://piston-data.mojang.com/client.jar","sha1":"%s","size":%d
                  }},
                  "libraries":[{"name":"test:lib:1","downloads":{"artifact":{
                     "url":"https://libraries.minecraft.net/test/lib/1/lib-1.jar","path":"test/lib/1/lib-1.jar","sha1":"%s"
                  }}}],
                  "assetIndex":{"id":"legacy","url":"https://piston-meta.mojang.com/index.json","sha1":"%s"}}
-                """).formatted(ID, sha(client), sha(library), sha(index)));
+                """).formatted(ID, sha(client), client.length, sha(library), sha(index)));
             resources.put("/client.jar", client);
             resources.put("/version.json", version);
             resources.put("/index.json", index);

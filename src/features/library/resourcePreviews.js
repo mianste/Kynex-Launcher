@@ -87,6 +87,9 @@ export function resourcePreview(query, refresh = false) {
 export function cachedResourcePreview(query) {
   return previews.get(key(query))?.rows;
 }
+export function clearResourcePreviews() {
+  previews.clear();
+}
 export function warmInstanceResources(id, directoryId, curseforgeKey) {
   if (!desktop || !id) return;
   for (const kind of [

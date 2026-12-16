@@ -9,12 +9,19 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.DosFileAttributeView;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicReference;
 
 final class GameFiles {
     private static final Set<String> RESERVED = Set.of("CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$");
+    private static final int PARALLEL_DELETE_THRESHOLD = 32;
+    private static final int PARALLEL_DELETE_WORKERS = 8;
     private GameFiles() {}
 
     static Path target(Path root, String name) throws IOException {
@@ -64,10 +71,13 @@ final class GameFiles {
         if (Files.isSymbolicLink(target) || !target.equals(realRoot)) {
             throw new IOException("删除目标指向其他位置，已取消删除");
         }
+        var files = new ArrayList<Path>();
+        var dirs = new ArrayList<Path>();
         Files.walkFileTree(realRoot, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
-                if (!dir.equals(realRoot) && (attrs.isSymbolicLink() || !dir.toRealPath().startsWith(realRoot))) {
+                if (!dir.equals(realRoot) && (attrs.isSymbolicLink()
+                        || (attrs.isOther() && !dir.toRealPath().startsWith(realRoot)))) {
                     deleteEntry(dir);
                     return FileVisitResult.SKIP_SUBTREE;
                 }
@@ -75,18 +85,48 @@ final class GameFiles {
             }
 
             @Override
-            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                deleteEntry(file);
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                files.add(file);
                 return FileVisitResult.CONTINUE;
             }
 
             @Override
             public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException {
                 if (exc != null) throw exc;
-                deleteEntry(dir);
+                dirs.add(dir);
                 return FileVisitResult.CONTINUE;
             }
         });
+
+        deleteFiles(files);
+        for (Path dir : dirs) {
+            deleteEntry(dir);
+        }
+    }
+
+    private static void deleteFiles(List<Path> files) throws IOException {
+        if (files.size() < PARALLEL_DELETE_THRESHOLD) {
+            for (Path file : files) deleteEntry(file);
+            return;
+        }
+        var failure = new AtomicReference<IOException>();
+        var permits = new Semaphore(PARALLEL_DELETE_WORKERS);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (Path file : files) {
+                if (failure.get() != null) break;
+                permits.acquireUninterruptibly();
+                executor.execute(() -> {
+                    try {
+                        if (failure.get() == null) deleteEntry(file);
+                    } catch (IOException error) {
+                        failure.compareAndSet(null, error);
+                    } finally {
+                        permits.release();
+                    }
+                });
+            }
+        }
+        if (failure.get() != null) throw failure.get();
     }
 
     private static void deleteEntry(Path path) throws IOException {

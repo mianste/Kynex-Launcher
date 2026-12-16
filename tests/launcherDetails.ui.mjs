@@ -90,7 +90,7 @@ try {
       if (holiday) document.documentElement.dataset.holiday = holiday;
       else delete document.documentElement.dataset.holiday;
     }, holiday);
-    for (const name of ["数据包", "设置", "概览"]) {
+    for (const name of ["服务器", "设置", "概览"]) {
       await detailTabs.getByRole("tab", { name, exact: true }).click();
       const active = detailTabs.getByRole("tab", { selected: true });
       assert.equal(await active.count(), 1);

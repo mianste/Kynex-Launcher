@@ -1,3 +1,4 @@
+import { ChoiceInput } from "../../components/ui/LiquidInputs";
 import { useEffect, useRef, useState } from "react";
 import { api, desktop } from "../../lib/bridge";
 import { Button, ChoiceSelect, Input, Row, Switch } from "../../components/ui";
@@ -174,7 +175,7 @@ export function ModelSettings() {
       </Row>
       <div className="model-actions-panel">
         <label className="model-vision-option">
-          <input
+          <ChoiceInput
             type="checkbox"
             checked={!!form.supportsVision}
             disabled={busy}
@@ -284,7 +285,7 @@ export function ModelSettings() {
           label="自动分析游戏报错"
           on={automatic}
           change={() => {
-            void api("ai_options", { automatic: !automatic })
+            return api("ai_options", { automatic: !automatic })
               .then(() => A(!automatic))
               .catch((e) => S(String(e)));
           }}

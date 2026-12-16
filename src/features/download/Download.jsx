@@ -1,3 +1,4 @@
+import { ChoiceInput } from "../../components/ui/LiquidInputs";
 import { ChoiceSelect } from "../../components/ui/ChoiceSelect";
 import { useGuideSection } from "../../lib/guideNavigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,7 +20,7 @@ import {
   Skeleton,
 } from "../../components/ui";
 import { api, desktop, external, pickFile } from "../../lib/bridge";
-import { resourceInstallKey } from "../../lib/resourceInstallState";
+import { hasResourceInstall, resourceInstallKey, resourceInstallVariant } from "../../lib/resourceInstallState";
 import { useStore, guarded } from "../../store";
 import { previewVersions } from "../../lib/mock";
 import { localizeProject, loadModNames } from "./modLocalization";
@@ -78,7 +79,7 @@ function InstanceSelect({ instances, value, onChange }) {
     />
   );
 }
-export function Download() {
+export function Download({ openDownloadTasks }) {
   const s = useStore();
   const [, NamesReady] = useState(0);
   const [kind, K] = useState("游戏本体");
@@ -156,6 +157,7 @@ export function Download() {
   const [versionProject, VP] = useState(null);
   const [openingProject, setOpeningProject] = useState(null);
   const [pendingInstalls, setPendingInstalls] = useState(() => new Map());
+  const liveInstalls = useRef(new Map());
   const [installRevision, setInstallRevision] = useState(0);
   const [schematicJump, SchematicJump] = useState();
   const [schematicsVisited, setSchematicsVisited] = useState(false);
@@ -280,17 +282,27 @@ export function Download() {
       if (opening === versionOpening.current) setOpeningProject(null);
     }
   }
+  const manifestRequest = useRef(0);
   function refresh(force = false) {
     if (!desktop) return;
+    const serial = ++manifestRequest.current;
+    const show = (value) => {
+      if (serial !== manifestRequest.current || !Array.isArray(value)) return;
+      V(value);
+      try {
+        localStorage.setItem("kynex-version-catalogue", JSON.stringify(value));
+      } catch { /* The desktop cache still works if browser storage is full. */ }
+    };
     ManifestBusy(true);
     E("");
     api("manifest", { force })
       .then((value) => {
-        V(value);
-        localStorage.setItem("kynex-version-catalogue", JSON.stringify(value));
+        show(value);
+        if (!force && serial === manifestRequest.current)
+          void api("manifest", { ifStale: true }).then(show).catch(() => {});
       })
-      .catch((e) => E(String(e)))
-      .finally(() => ManifestBusy(false));
+      .catch((e) => { if (serial === manifestRequest.current) E(String(e)); })
+      .finally(() => { if (serial === manifestRequest.current) ManifestBusy(false); });
   }
   const manifestRequested = useRef(false);
   useEffect(() => {
@@ -425,35 +437,35 @@ export function Download() {
       if (category !== "地图") throw e;
     }
   }
-  function startBackgroundInstall(selection, version, world) {
+  function startBackgroundInstall(selection, version, world, keepPicker = false) {
     const installKind = projectKinds[selection.category]?.install;
     const key =
       installKind && selection.category !== "地图"
         ? resourceInstallKey(selection.project, installKind, selection.targetId)
         : "";
+    const variant = resourceInstallVariant(version, world);
     if (key) {
-      setPendingInstalls((current) => {
-        const next = new Map(current);
-        next.set(key, (next.get(key) || 0) + 1);
-        return next;
-      });
+      const versions = liveInstalls.current.get(key);
+      if (versions?.has(variant) || hasResourceInstall(useStore.getState().tasks, selection.project, installKind, selection.targetId, version, world)) return;
+      liveInstalls.current.set(key, new Set(versions).add(variant));
+      setPendingInstalls(new Map(liveInstalls.current));
     }
-    void installProject(selection, version, world)
+    return installProject(selection, version, world)
       .then(() => {
         requirementsCatalog.clear();
         setInstallRevision((value) => value + 1);
       })
-      .catch((error) => E(String(error).replace(/^Error: /, "")))
+      .catch((error) => {
+        if (keepPicker) throw error;
+        E(String(error).replace(/^Error: /, ""));
+      })
       .finally(() => {
         if (!key) return;
-        setPendingInstalls((current) => {
-          const count = current.get(key) || 0;
-          if (count <= 0) return current;
-          const next = new Map(current);
-          if (count === 1) next.delete(key);
-          else next.set(key, count - 1);
-          return next;
-        });
+        const versions = new Set(liveInstalls.current.get(key));
+        versions.delete(variant);
+        if (versions.size) liveInstalls.current.set(key, versions);
+        else liveInstalls.current.delete(key);
+        setPendingInstalls(new Map(liveInstalls.current));
       });
   }
   function openDependency(dependency, snapshot) {
@@ -535,6 +547,10 @@ export function Download() {
           dismiss={() => VP(null)}
           pendingInstalls={pendingInstalls}
           installRevision={installRevision}
+          viewInstall={versionProject.parent && openDownloadTasks ? () => {
+            VP(null);
+            openDownloadTasks();
+          } : undefined}
           openSchematic={(slug) => {
             SchematicJump((jump) => ({ slug, revision: (jump?.revision ?? 0) + 1 }));
             setViews((all) => ({ ...all, 投影: { ...all.投影, q: "" } }));
@@ -548,8 +564,9 @@ export function Download() {
               VP(null);
               return;
             }
-            VP(selection.parent ?? null);
-            startBackgroundInstall(selection, version, selection.world);
+            const keepPicker = !!(selection.parent && openDownloadTasks);
+            if (!keepPicker) VP(null);
+            return startBackgroundInstall(selection, version, selection.world, keepPicker);
           }}
         />
       )}
@@ -635,7 +652,7 @@ export function Download() {
                 ["april", "愚人节版"],
               ].map(([v, t]) => (
                 <label key={v}>
-                  <input
+                  <ChoiceInput
                     type="checkbox"
                     checked={types.includes(v)}
                     onChange={() =>
@@ -666,7 +683,7 @@ export function Download() {
               <Badge>
                 {s.settings.downloadSource === "bmclapi"
                   ? "游戏：BMCLAPI 优先"
-                  : "游戏：Mojang 官方"}
+                  : "游戏：官方优先"}
               </Badge>
               <Badge tone="ok">资源：Modrinth</Badge>
               <Badge tone="warn">资源：CurseForge</Badge>
@@ -735,7 +752,7 @@ export function Download() {
                 <Badge>
                   {s.settings.downloadSource === "bmclapi"
                     ? "BMCLAPI / Mojang"
-                    : "官方版本清单"}
+                    : "Mojang / BMCLAPI"}
                 </Badge>
               </div>
               <div className="timeline">

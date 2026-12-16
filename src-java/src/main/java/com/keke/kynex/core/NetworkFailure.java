@@ -36,8 +36,21 @@ final class NetworkFailure {
         }
     }
 
+    static final class Dependency extends IOException {
+        Dependency(String name, IOException cause) {
+            super("加载器依赖 " + name + " 下载失败，" + reason(cause), cause);
+        }
+
+        private static String reason(IOException cause) {
+            Throwable root = cause;
+            while (root.getCause() instanceof IOException nested) root = nested;
+            return describe((IOException) root);
+        }
+    }
+
     static String userMessage(Exception error) {
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof Dependency dependency) return dependency.getMessage();
             if (cause instanceof UnknownHostException)
                 return "无法解析服务器域名（DNS），请检查网络或代理后重试。";
             if (cause instanceof NoRouteToHostException)

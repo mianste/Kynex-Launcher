@@ -100,6 +100,7 @@ export function MotionPage({ id, children }) {
       {entries.map((entry) => (
         <section
           key={entry.id}
+          data-glass-skip={entry.leaving ? "" : undefined}
           ref={(node) => {
             if (node) node.inert = entry.leaving;
           }}

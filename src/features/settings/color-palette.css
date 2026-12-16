@@ -94,14 +94,6 @@
     #fff
   );
 }
-.color-range::-webkit-slider-thumb {
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--text);
-  border-radius: 50%;
-  background: var(--surface);
-}
 .color-palette-apply {
   display: flex;
   flex-wrap: wrap;

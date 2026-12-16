@@ -1,6 +1,6 @@
-/* Three-layer borderless window frame:
-   1. .window-shell reserves a transparent outer gutter and casts a soft
-      floating shadow along all four edges and rounded corners.
+/* Borderless rounded window frame:
+   1. .window-shell fills the OS window with no outer gutter or clipped dark
+      shadow, keeping pixels outside the rounded corners fully transparent.
    2. .window-shell > .app owns ONE unified rounded clip + mask with no border
       of its own, so video wallpapers, canvases, taskbars, and floating panels
       are always composited inside the exact same rounded silhouette.
@@ -15,14 +15,7 @@ body,
   position: absolute;
   inset: var(--window-inset);
   border-radius: var(--window-radius);
-  box-shadow:
-    0 6px 18px rgb(0 0 0 / 30%),
-    0 1px 4px rgb(0 0 0 / 18%);
-}
-:root[data-theme="light"] .window-shell {
-  box-shadow:
-    0 6px 18px rgb(15 23 42 / 18%),
-    0 1px 4px rgb(15 23 42 / 10%);
+  box-shadow: none;
 }
 .window-shell::after {
   content: "";
@@ -37,7 +30,7 @@ body,
 :root[data-theme="light"] .window-shell::after {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 48%);
 }
-/* Only the floating K logo is visible during startup splash — hide frame shadow & border. */
+/* Only the floating K logo is visible during startup splash — hide frame shadow, border & full-window mask. */
 .window-shell.splash-active,
 .window-shell:has(> .app.splash-active) {
   box-shadow: none !important;
@@ -45,6 +38,12 @@ body,
 .window-shell.splash-active::after,
 .window-shell:has(> .app.splash-active)::after {
   display: none;
+}
+.app.splash-active {
+  clip-path: none !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  overflow: visible !important;
 }
 .app {
   position: absolute;

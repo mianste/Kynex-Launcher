@@ -87,4 +87,45 @@ final class ResourceTransferTest {
         task.update("校验完成", 1000, 1000);
         assertEquals("", events.getLast().get("detail").getAsString());
     }
+
+    @Test void cancellingQueuedOrRunningDesktopTaskRespondsImmediately() throws Exception {
+        var queuedEvents = new ArrayList<com.google.gson.JsonObject>();
+        var queued = new DesktopInstallTask("install_game", new com.google.gson.JsonObject(), queuedEvents::add);
+        assertTrue(queued.cancel());
+        assertTrue(queued.stopped());
+        assertTrue(queuedEvents.getLast().get("finished").getAsBoolean());
+        assertEquals("已取消", queuedEvents.getLast().get("stage").getAsString());
+
+        var runningEvents = new ArrayList<com.google.gson.JsonObject>();
+        var running = new DesktopInstallTask("install_game", new com.google.gson.JsonObject(), runningEvents::add);
+        var started = new java.util.concurrent.CountDownLatch(1);
+        var interrupted = new java.util.concurrent.atomic.AtomicBoolean();
+        var worker = Thread.ofVirtual().start(() -> {
+            try {
+                running.attachThread();
+                started.countDown();
+                Thread.sleep(5000);
+            } catch (InterruptedException e) {
+                interrupted.set(true);
+            } catch (java.io.IOException ignored) {
+            } finally {
+                running.detachThread();
+            }
+        });
+        assertTrue(started.await(2, java.util.concurrent.TimeUnit.SECONDS));
+        assertTrue(running.cancel());
+        worker.join(1000);
+        assertTrue(interrupted.get());
+        assertEquals("正在取消", runningEvents.getLast().get("stage").getAsString());
+    }
+
+    @Test void parallelPermanentDeleteRemovesManyFilesCleanly(@org.junit.jupiter.api.io.TempDir java.nio.file.Path temp) throws Exception {
+        var target = java.nio.file.Files.createDirectory(temp.resolve("instance-many"));
+        var sub = java.nio.file.Files.createDirectories(target.resolve("saves/world/region"));
+        for (int i = 0; i < 64; i++) {
+            java.nio.file.Files.writeString(sub.resolve("r." + i + ".mca"), "chunk-" + i);
+        }
+        GameFiles.deletePermanently(target);
+        assertFalse(java.nio.file.Files.exists(target));
+    }
 }

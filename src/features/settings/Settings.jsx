@@ -1,3 +1,5 @@
+import { RangeInput } from "../../components/ui/LiquidInputs";
+import { GlassPreview } from "./GlassPreview";
 import { ColorPalette } from "./ColorPalette";
 import { SettingsAction } from "./SettingsAction";
 import { Toolbox } from "./Toolbox";
@@ -200,6 +202,7 @@ export function Settings() {
   const [scanning, Sc] = useState(false);
   const [mirrorResults, MirrorResults] = useState([]);
   const [testingMirror, TestingMirror] = useState(false);
+  const [emptyThreads, setEmptyThreads] = useState(false);
   const [fillingJava, FillingJava] = useState(false);
   const categories = [
     "启动",
@@ -233,16 +236,11 @@ export function Settings() {
   const opacityFrame = useRef(0);
   const opacityPending = useRef(null);
   const opacityLabel = useRef(null);
-  const opacityInput = useRef(null);
   // 非受控滑杆：拖动由浏览器原生更新，松手后才写回设置。
   useEffect(() => {
-    const element = opacityInput.current;
     const value = effectiveUiOpacity(s.settings);
-    if (element && Number(element.value) !== value) {
-      element.value = String(value);
-    }
     if (opacityLabel.current) opacityLabel.current.textContent = `${value}%`;
-  }, [s.settings.uiOpacity, s.settings.liquidOpacity, s.settings.theme]);
+  }, [s.settings.uiOpacity]);
   // 拖动时直接改 CSS 变量（每帧最多一次），松手才写 store，避免整页重渲染导致掉帧。
   function previewOpacity(value) {
     opacityPending.current = value;
@@ -269,11 +267,7 @@ export function Settings() {
     app?.style.setProperty("--ui-alpha", `${value}%`);
     app?.style.setProperty("--ui-blur", value === 0 ? "0px" : "26px");
     app?.dispatchEvent(new Event("kynex-appearance-preview"));
-    update(
-      s.settings.theme === "liquid"
-        ? { liquidOpacity: value }
-        : { uiOpacity: value },
-    );
+    update({ uiOpacity: value });
     requestAnimationFrame(() => {
       if (app) delete app.dataset.appearanceChanging;
     });
@@ -738,7 +732,7 @@ export function Settings() {
           {show("下载") && (!q || "下载 来源 并发 线程 速度".includes(q)) && (
             <Card>
               <h3>下载</h3>
-              <Row title="游戏文件来源" hint="国内地址连不上时会自动换回官方地址。">
+              <Row title="游戏文件来源" hint="首选源响应慢时，会尝试其他下载源。">
                 <OptionSelect
                   label="下载镜像来源"
                   value={s.settings.downloadSource}
@@ -751,12 +745,12 @@ export function Settings() {
                     {
                       value: "bmclapi",
                       label: "国内加速优先 · BMCLAPI",
-                      hint: "连不上时自动换回官方地址",
+                      hint: "优先使用国内镜像，必要时尝试官方源",
                     },
                     {
                       value: "official",
-                      label: "只用官方地址",
-                      hint: "直接连 Mojang，不走国内加速",
+                      label: "官方地址优先",
+                      hint: "优先连接官方源，必要时尝试 BMCLAPI",
                     },
                   ]}
                 />
@@ -797,7 +791,7 @@ export function Settings() {
               </p>
               <Row
                 title="同时下载数量"
-                hint="最多同时下 64 个文件，适合下游戏和整合包；一般选 16–32 就够快。"
+                hint="设置并发上限。客户端和加载器安装包可分段下载，依赖库按文件并行。剩余文件较少或下载源限速时，实际路数会降低。"
               >
                 <div className="setting-control">
                   <Input
@@ -805,17 +799,15 @@ export function Settings() {
                     type="number"
                     min={1}
                     max={64}
-                    value={s.settings.threads}
-                    onChange={(e) =>
-                      update({
-                        threads: Math.min(
-                          64,
-                          Math.max(1, Number(e.target.value) || 1),
-                        ),
-                      })
-                    }
+                    value={emptyThreads ? "" : s.settings.threads}
+                    onBlur={() => setEmptyThreads(false)}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setEmptyThreads(raw === "");
+                      if (raw) update({ threads: Math.min(64, Math.max(1, Math.trunc(Number(raw)) || 1)) });
+                    }}
                   />
-                  <Badge>{s.settings.threads} 个文件</Badge>
+                  <Badge>{s.settings.threads} 路</Badge>
                   {[16, 32, 64].map((threads) => (
                     <Button
                       key={threads}
@@ -834,7 +826,7 @@ export function Settings() {
           )}
           {show("界面") &&
             (!q ||
-              "界面 主题 玻璃主题 颜色 壁纸 节日 圣诞 春节 万圣 动效 拖尾".includes(
+              "界面 主题 颜色 壁纸 节日 圣诞 春节 万圣 动效 拖尾 液态玻璃 折射".includes(
                 q,
               )) && (
               <>
@@ -842,13 +834,12 @@ export function Settings() {
                   <h3>外观</h3>
                   <Row
                     title="界面主题"
-                    hint="选择浅色、深色、玻璃主题、跟随系统，或自己调色。"
+                    hint="选择浅色、深色、跟随系统，或自己调色。"
                   >
                     <div className="theme-choices">
                       {[
                         { value: "light", label: "浅色", icon: Sun },
                         { value: "dark", label: "深色", icon: Moon },
-                        { value: "liquid", label: "玻璃主题", icon: Sparkles },
                         { value: "system", label: "跟随系统", icon: Monitor },
                         { value: "custom", label: "自定义", icon: Palette },
                       ].map(({ value, label, icon: Icon }) => (
@@ -864,17 +855,7 @@ export function Settings() {
                       ))}
                     </div>
                   </Row>
-                  {s.settings.theme === "liquid" && (
-                    <div className="liquid-theme-note">
-                      <Sparkles size={18} aria-hidden="true" />
-                      <div>
-                        <b>玻璃主题</b>
-                        <span>
-                          边缘折射、流光高光与通透面板，配色跟随强调色和节日。可用下方不透明度调整通透程度。
-                        </span>
-                      </div>
-                    </div>
-                  )}
+                  <GlassPreview />
                   {s.settings.theme === "custom" && (
                     <Row title="主题底色">
                       <ColorPalette
@@ -949,12 +930,10 @@ export function Settings() {
                       />
                     </label>
                   </div>
-                  <Row title="界面不透明度" hint="0% 全透明，100% 不透明。">
-                    <input
-                      ref={opacityInput}
+                  <Row title="界面不透明度" hint="向左调能看到更多壁纸，调到 100% 时玻璃面板仍会透光。">
+                    <RangeInput
                       className="opacity-range"
                       aria-label="界面不透明度"
-                      type="range"
                       min={0}
                       max={100}
                       step={1}

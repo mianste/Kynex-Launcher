@@ -21,25 +21,17 @@ final class MinecraftCatalog {
     MinecraftCatalog(GameDownloads downloads) { this.downloads = downloads; }
 
     JsonArray versions(Path root, boolean mirror, boolean refresh, BooleanSupplier stopped) throws IOException {
-        return versions(root, mirror, refresh, false, stopped);
-    }
-
-    private JsonArray versions(Path root, boolean mirror, boolean refresh, boolean live,
-                               BooleanSupplier stopped) throws IOException {
         Path cached = GameFiles.target(root, "cache/version-manifest.json");
         JsonElement saved = readCached(cached);
-        if (!refresh && valid(saved)) return saved.getAsJsonObject().getAsJsonArray("versions");
-        if (!refresh && !live) {
+        if (!refresh) {
+            if (valid(saved)) return saved.getAsJsonObject().getAsJsonArray("versions");
             JsonObject bundled = bundled();
-            if (bundled != null) {
-                try { JsonFiles.atomicWrite(cached, bundled.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
-                catch (IOException ignored) { /* The bundled manifest is enough. */ }
-                return bundled.getAsJsonArray("versions").deepCopy();
-            }
+            if (bundled != null) return bundled.getAsJsonArray("versions").deepCopy();
         }
         try {
             var response = downloads.document(MANIFEST, mirror, "", MinecraftCatalog::valid, stopped);
-            JsonFiles.atomicWrite(cached, response.bytes());
+            try { JsonFiles.atomicWrite(cached, response.bytes()); }
+            catch (IOException ignored) { /* A read-only cache need not hide valid live data. */ }
             return response.value().getAsJsonObject().getAsJsonArray("versions");
         } catch (IOException failure) {
             GameDownloads.check(stopped);
@@ -48,11 +40,34 @@ final class MinecraftCatalog {
         }
     }
 
+    JsonArray refreshIfStale(Path root, boolean mirror) throws IOException {
+        Path cache = GameFiles.target(root, "cache/version-manifest.json");
+        if (Files.isRegularFile(cache) && Files.getLastModifiedTime(cache).toInstant()
+            .plus(java.time.Duration.ofHours(1)).isAfter(java.time.Instant.now())) return null;
+        return versions(root, mirror, true, () -> false);
+    }
+
     JsonObject version(Path root, String id, boolean mirror, BooleanSupplier stopped) throws IOException {
         LaunchManifest.safeName(id);
-        JsonObject entry = find(versions(root, mirror, false, true, stopped), id);
-        if (entry == null) entry = find(versions(root, mirror, true, true, stopped), id);
+        JsonObject entry = find(versions(root, mirror, false, stopped), id);
+        if (entry != null) {
+            try { return metadata(root, id, entry, mirror, stopped); }
+            catch (IOException failure) {
+                GameDownloads.check(stopped);
+                // A cached or bundled list may point at a superseded package with a different SHA-1.
+                JsonObject updated = find(versions(root, mirror, true, stopped), id);
+                if (updated == null || updated.equals(entry)) throw failure;
+                entry = updated;
+            }
+        } else {
+            entry = find(versions(root, mirror, true, stopped), id);
+        }
         if (entry == null) throw new IOException("版本清单中找不到此版本，请刷新后重试");
+        return metadata(root, id, entry, mirror, stopped);
+    }
+
+    private JsonObject metadata(Path root, String id, JsonObject entry, boolean mirror, BooleanSupplier stopped)
+            throws IOException {
         String sha = text(entry, "sha1", "");
         Path cached = GameFiles.target(root, "cache/version-metadata/" + id + ".json");
         Path previous = root.resolve("versions").resolve(id).resolve(id + ".json");

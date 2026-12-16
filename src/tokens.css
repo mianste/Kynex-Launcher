@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 .app {
+  /* Apply the slider once per surface, keeping nested fields lighter. */
+  --fixed-ink: #fff;
+  --ink-shadow: 0 1px 2px rgb(0 0 0 / 78%), 0 0 4px rgb(0 0 0 / 55%);
+  --panel-fill: color-mix(in srgb, var(--liquid-tint) calc(var(--ui-alpha) * 0.54), transparent);
+  --field-fill: color-mix(in srgb, var(--liquid-tint) calc(var(--ui-alpha) * 0.32), transparent);
+  --wallpaper-shade: color-mix(in srgb, var(--bg) calc(var(--ui-alpha) * 0.18), transparent);
+  --island-fill: color-mix(in srgb, var(--liquid-tint) var(--ui-alpha), transparent);
   --resource-filter-selected: color-mix(in srgb, var(--accent) 24%, var(--surface));
 }
 :root {
@@ -32,7 +39,7 @@
   --mountain: #262d36;
   --accent-low: color-mix(in srgb, var(--accent) 17%, transparent);
   --accent-mid: color-mix(in srgb, var(--accent) 44%, transparent);
-  /* 界面不透明度：百分比，由设置页写入；100% 时面板完全不透明。 */
+  /* 界面不透明度由设置页写入，100% 对应各材质的完整底色强度。 */
   --ui-alpha: 100%;
   --glass: color-mix(in srgb, var(--surface) var(--ui-alpha), transparent);
   --glass-thin: color-mix(
@@ -53,7 +60,7 @@
   --motion-spring: 420ms cubic-bezier(0.2, 0.85, 0.22, 1);
   --motion-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --window-radius: 24px;
-  --window-inset: 10px;
+  --window-inset: 0px;
   --window-border-width: 1px;
   --window-edge: color-mix(in srgb, var(--line) 68%, transparent);
   --image-outline: rgb(255 255 255 / 10%);
@@ -123,27 +130,31 @@
 :root {
   --adaptive-light-ink: #ffffff;
   --adaptive-dark-ink: #000000;
-  --liquid-rim: rgb(255 255 255 / 88%);
-  --liquid-reflection: rgb(255 255 255 / 22%);
-  --liquid-reflection-soft: rgb(255 255 255 / 7%);
-  --liquid-shadow: rgb(8 17 30 / 14%);
-  --liquid-blur: 12px;
+  --button-reflection: rgb(255 255 255 / 22%);
+  --control-glint: rgb(255 255 255 / 78%);
+  --control-depth: rgb(21 31 53 / 15%);
+  --control-reflection: rgb(255 255 255 / 24%);
+  --glass-demo-base: #121315;
+  --liquid-tint: #282828;
+  --liquid-fill: color-mix(in srgb, var(--liquid-tint) 38%, transparent);
+  --liquid-ink: #fff;
+  --liquid-muted: rgb(255 255 255 / 90%);
+  --liquid-line: rgb(255 255 255 / 32%);
+  --liquid-hover: rgb(0 0 0 / 20%);
+  --liquid-selected: rgb(0 0 0 / 30%);
+  --liquid-contrast: 0 1px 2px rgb(0 0 0 / 90%), 0 0 4px rgb(0 0 0 / 64%);
+  --glass-demo-blue: #0a84ff;
+  --glass-demo-orange: #ff6b3d;
+  --glass-demo-green: #30d158;
+  --glass-demo-pink: #ff375f;
+  --glass-demo-yellow: #ffd60a;
+  --glass-demo-purple: #bf5af2;
 }
 :root[data-theme="dark"] {
-  --liquid-rim: rgb(238 246 255 / 62%);
-  --liquid-reflection: rgb(238 246 255 / 12%);
-  --liquid-reflection-soft: rgb(238 246 255 / 4%);
-  --liquid-shadow: rgb(0 0 0 / 28%);
-}
-:root[data-material="liquid"] {
-  --bg: #09151a;
-  --surface: #15262b;
-  --elev: #20353b;
-  --line: #4a636a;
-  --text: #f4fbff;
-  --text2: #cfdee5;
-  --text3: #b2c8d1;
-  --reading-muted: #cfdee5;
+  --button-reflection: rgb(238 246 255 / 12%);
+  --control-glint: rgb(255 255 255 / 42%);
+  --control-depth: rgb(0 0 0 / 33%);
+  --control-reflection: rgb(255 255 255 / 10%);
 }
 
 :root[data-custom-theme] {

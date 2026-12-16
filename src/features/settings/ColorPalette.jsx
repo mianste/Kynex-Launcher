@@ -1,3 +1,4 @@
+import { RangeInput } from "../../components/ui/LiquidInputs";
 import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button, Input } from "../../components/ui";
@@ -64,9 +65,8 @@ export function ColorPalette({ label, value, onChange }) {
         ].map(([field, name, max]) => (
           <label key={field}>
             <span>{name}</span>
-            <input
-              type="range"
-              className={`color-range ${field}`}
+            <RangeInput
+              trackClassName={`color-range ${field}`}
               min={0}
               max={max}
               value={Math.round(hsl[field])}

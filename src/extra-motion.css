@@ -4,7 +4,6 @@
     .chip,
     .nav > button,
     .settings-nav button,
-    .choice-trigger,
     .taskbar button,
     .music-main,
     .music-quick-play
@@ -24,47 +23,7 @@
   .app .theme-choices button > svg {
     transform-origin: center;
   }
-  .app .liquid-theme-note > svg {
-    animation: kxl-extra-theme 440ms var(--motion-emphasized) backwards;
-  }
 
-  /* Animate menu copy inside its stable surface, keeping the cutout covered. */
-  .app .choice-popover .choice-option:nth-child(-n + 8) > span {
-    animation: kxl-extra-option 180ms var(--motion-emphasized) backwards;
-  }
-  .app .choice-option:nth-child(2) > span {
-    animation-delay: 18ms;
-  }
-  .app .choice-option:nth-child(3) > span {
-    animation-delay: 32ms;
-  }
-  .app .choice-option:nth-child(4) > span {
-    animation-delay: 46ms;
-  }
-  .app .choice-option:nth-child(n + 5):nth-child(-n + 8) > span {
-    animation-delay: 60ms;
-  }
-  .app .choice-selected-mark {
-    animation: kxl-extra-mark 220ms var(--motion-spring);
-  }
-  .app .choice-selected-mark polyline {
-    stroke-dasharray: 24;
-    animation: kxl-extra-check 240ms var(--motion-emphasized);
-  }
-
-  /* Checkboxes, radios and slider thumbs retain native hit areas and input. */
-  .app input:is([type="checkbox"], [type="radio"]):checked::before {
-    animation: kxl-extra-mark 220ms var(--motion-spring);
-  }
-  .app .switch.on i {
-    animation: kxl-extra-thumb 280ms var(--motion-emphasized);
-  }
-  .app input[type="range"]::-webkit-slider-thumb {
-    transition: scale 140ms var(--motion-emphasized);
-  }
-  .app input[type="range"]:active::-webkit-slider-thumb {
-    scale: 1.2;
-  }
 
   /* Status icons acknowledge the result rather than moving the whole panel. */
   .app .toast > svg {
@@ -87,25 +46,21 @@
   }
 
   /* Short shine passes are tied to an explicit hover/focus, with no idle loop. */
-  .app .btn.primary::after,
-  :root[data-material="liquid"] .app .btn:not(.primary)::after {
+  .app .btn.primary::after {
     content: "";
     position: absolute;
     inset: -30% -60%;
     background: linear-gradient(
       110deg,
       transparent 36%,
-      var(--liquid-reflection) 50%,
+      var(--button-reflection) 50%,
       transparent 64%
     );
     transform: translateX(-65%) rotate(-8deg);
     opacity: 0;
     pointer-events: none;
   }
-  .app .btn.primary:is(:hover, :focus-visible)::after,
-  :root[data-material="liquid"]
-    .app
-    .btn:not(.primary):is(:hover, :focus-visible)::after {
+  .app .btn.primary:is(:hover, :focus-visible)::after {
     animation: kxl-extra-shine 540ms var(--motion-emphasized);
   }
   .app .btn:disabled::after {
@@ -120,7 +75,6 @@
   .app .btn > svg:not(.spin),
   .app .music-disc > svg,
   .app .music-quick-play > svg,
-  .app .choice-option > span,
   .app .version-row > b,
   .app .native-song .music-artwork,
   .app .account-card .avatar {
@@ -151,9 +105,6 @@
   }
   .app .btn:hover > svg.lucide-refresh-cw:not(.spin) {
     rotate: 35deg;
-  }
-  .app .choice-option:hover > span {
-    translate: 3px 0;
   }
   .app .version-row:hover > b {
     translate: 3px 0;
@@ -234,7 +185,7 @@
   .app .overlay > .modal .field > span {
     animation: kxl-soft-fade-in 240ms var(--motion-emphasized) 160ms backwards;
   }
-  .app .overlay > .modal :is(.input, .search, .choice-trigger, .install-addon, .release-emblem) {
+  .app .overlay > .modal :is(.input, .search, .install-addon, .release-emblem) {
     animation: kxl-comp-hop 420ms var(--motion-spring) 210ms backwards;
   }
   .app .overlay > .modal > footer > .btn {
@@ -399,15 +350,6 @@
     animation: kxl-popover-spring 200ms var(--motion-spring) both;
     transform-origin: top center;
   }
-  .app .switch i {
-    transition:
-      transform 260ms var(--motion-spring),
-      background-color 180ms var(--motion-standard),
-      box-shadow 180ms var(--motion-standard);
-  }
-  .app .switch:not(.on) i {
-    animation: kxl-extra-thumb-off 240ms var(--motion-emphasized);
-  }
   .app .progress-bar > i {
     position: relative;
     overflow: hidden;
@@ -425,14 +367,14 @@
     );
     animation: kxl-progress-flow 1.6s linear infinite;
   }
-  .app :is(.input, .search, .choice-trigger) {
+  .app :is(.input, .search) {
     transition:
       border-color 170ms var(--motion-standard),
       background-color 170ms var(--motion-standard),
       box-shadow 200ms var(--motion-standard),
       transform 180ms var(--motion-spring);
   }
-  .app :is(.input:focus, .search:focus-within, .choice-trigger.open) {
+  .app :is(.input:focus, .search:focus-within) {
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent);
   }
 }
@@ -688,17 +630,6 @@
     transform: none;
   }
 }
-@keyframes kxl-extra-thumb-off {
-  0% {
-    scale: 0.86 1;
-  }
-  55% {
-    scale: 1.08 0.95;
-  }
-  100% {
-    scale: 1;
-  }
-}
 @keyframes kxl-progress-flow {
   from {
     transform: translateX(-100%);
@@ -710,7 +641,7 @@
 
 /* ==========================================================================
    Global Extended Motion Suite:
-   Checkboxes/Radios, Sliding Tab Pill, Cursor Spotlight, 3D Card Tilt,
+   Sliding Tab Pill, Cursor Spotlight, 3D Card Tilt,
    Tap Rings, Home/Music/Assistant/Settings/Download/News/Skin Choreography
    ========================================================================== */
 
@@ -721,12 +652,8 @@
     .source-tabs button,
     .version-options > button,
     .home-launch-button,
-    .home-launch-options,
-    .home-account-trigger,
-    .home-menu-row,
     .theme-choices button,
     .window-presets button,
-    .choice-option,
     .music-platform-grid > button,
     .native-song,
     .wardrobe-card-select,
@@ -753,64 +680,12 @@
   background: color-mix(in srgb, var(--accent) 82%, white);
 }
 
-/* Global Checkbox & Radio spring bounce, checkmark flourish & halo ring. */
-.app :where(input[type="checkbox"], input[type="radio"]) {
-  position: relative;
-  transition:
-    transform 220ms var(--motion-spring),
-    background-color 180ms var(--motion-standard),
-    border-color 180ms var(--motion-standard),
-    box-shadow 220ms var(--motion-standard);
-}
-.app :where(input[type="checkbox"], input[type="radio"])::after {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: inherit;
-  border: 1.5px solid var(--accent);
-  opacity: 0;
-  transform: scale(0.75);
-  pointer-events: none;
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  /* Checkbox & radio check / uncheck / label micro-motion. */
-  .app input[type="checkbox"]:checked,
-  .app input[type="radio"]:checked {
-    animation: kxl-check-box-pop 340ms var(--motion-spring);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
-  }
-  .app input[type="checkbox"]:not(:checked),
-  .app input[type="radio"]:not(:checked) {
-    animation: kxl-check-box-uncheck 200ms var(--motion-ease);
-  }
-  .app input[type="checkbox"]:checked::after,
-  .app input[type="radio"]:checked::after {
-    animation: kxl-check-ring 440ms var(--motion-emphasized) forwards;
-  }
-  .app input[type="checkbox"]:checked::before {
-    animation: kxl-checkmark-spring 320ms var(--motion-spring) both;
-  }
-  .app input[type="checkbox"]:indeterminate::before {
-    animation: kxl-badge-pop 240ms var(--motion-spring) both;
-  }
-  .app input[type="radio"]:checked::before {
-    animation: kxl-radio-dot-pop 300ms var(--motion-spring) both;
-  }
-  .app input:is([type="checkbox"], [type="radio"]):active {
-    transform: scale(0.84);
-    transition-duration: 60ms;
-  }
-  .app label:has(> input[type="checkbox"]),
-  .app label:has(> input[type="radio"]) {
-    transition: color 160ms var(--motion-standard), transform 180ms var(--motion-spring);
-  }
-
   /* Subtle magnetic micro-pull on compact key actions (pure position, zero light). */
   .app [data-kxl-magnet="true"] {
     translate: var(--kxl-tx, 0px) var(--kxl-ty, 0px);
   }
-  .app :is(.home-launch-button, .assistant-orb, .color-dots button) {
+  .app :is(.home-launch-button, .color-dots button) {
     transition:
       translate 220ms var(--motion-spring),
       transform 200ms var(--motion-spring),
@@ -833,38 +708,6 @@
   .app .status-dot {
     animation: kxl-dot-pulse 2.8s ease-in-out infinite;
   }
-
-  /* Home dock, account switcher, launch button & popovers. */
-  .app .home-account-trigger,
-  .app .home-launch-options {
-    transition:
-      transform 200ms var(--motion-spring),
-      background-color 160ms var(--motion-standard),
-      border-color 160ms var(--motion-standard),
-      box-shadow 200ms var(--motion-standard);
-  }
-  .app .home-launch-options[aria-expanded="true"] > svg {
-    rotate: 180deg;
-  }
-  .app .home-popover {
-    animation: kxl-home-popover-bloom 260ms var(--motion-spring) both;
-    transform-origin: bottom center;
-  }
-  .app .home-popover .home-menu-row {
-    animation: kxl-row-cascade 220ms var(--motion-emphasized) backwards;
-    transition:
-      transform 180ms var(--motion-spring),
-      background-color 150ms var(--motion-standard);
-  }
-  .app .home-popover .home-menu-row:nth-child(2) { animation-delay: 28ms; }
-  .app .home-popover .home-menu-row:nth-child(3) { animation-delay: 56ms; }
-  .app .home-popover .home-menu-row:nth-child(4) { animation-delay: 84ms; }
-  .app .home-account-switcher[data-open="true"] .home-account-choice {
-    animation: kxl-row-cascade 220ms var(--motion-emphasized) backwards;
-  }
-  .app .home-account-switcher[data-open="true"] .home-account-choice:nth-child(2) { animation-delay: 25ms; }
-  .app .home-account-switcher[data-open="true"] .home-account-choice:nth-child(3) { animation-delay: 50ms; }
-  .app .home-account-switcher[data-open="true"] .home-account-choice:nth-child(n + 4) { animation-delay: 75ms; }
 
   /* Settings sidebar, color dots, theme & window preset micro-animations. */
   .app .settings-sidebar {
@@ -978,33 +821,12 @@
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  /* Checkbox & radio hover micro-lift + label nudge. */
-  .app label:has(> input[type="checkbox"]:enabled):hover > input[type="checkbox"],
-  .app label:has(> input[type="radio"]:enabled):hover > input[type="radio"],
-  .app input:is([type="checkbox"], [type="radio"]):enabled:hover {
-    transform: scale(1.12);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
-  }
-  .app label:has(> input[type="checkbox"]:enabled):hover,
-  .app label:has(> input[type="radio"]:enabled):hover {
-    transform: translateX(2px);
-  }
-
   /* Navigation, home dock & chrome hover flourishes. */
   .app .nav > button.brand:hover .logo {
     transform: scale(1.12) rotate(-8deg);
   }
   .app .navigation-notch:hover > span {
     transform: scaleX(1.24);
-  }
-  .app .home-account-trigger:hover {
-    transform: translateY(-2px);
-  }
-  .app .home-launch-options:hover {
-    transform: translateY(-1px) scale(1.03);
-  }
-  .app .home-menu-row:hover {
-    transform: translateX(3px);
   }
   .app .color-dots button:hover {
     transform: scale(1.2);
@@ -1017,78 +839,11 @@
   .app .download-task-card:hover {
     transform: translateY(-3px);
   }
-  .app input[type="range"]:hover::-webkit-slider-thumb {
-    scale: 1.14;
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
-  }
   .app .pagination .btn:not(:disabled):hover {
     transform: translateY(-1px) scale(1.03);
   }
 }
 
-@keyframes kxl-check-box-pop {
-  0% {
-    transform: scale(1);
-  }
-  30% {
-    transform: scale(0.8);
-  }
-  68% {
-    transform: scale(1.18);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-@keyframes kxl-check-box-uncheck {
-  0% {
-    transform: scale(0.86);
-  }
-  65% {
-    transform: scale(1.06);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-@keyframes kxl-check-ring {
-  0% {
-    opacity: 0.72;
-    transform: scale(0.8);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.95);
-  }
-}
-@keyframes kxl-checkmark-spring {
-  0% {
-    opacity: 0;
-    transform: translateY(1px) rotate(18deg) scale(0.3);
-  }
-  65% {
-    opacity: 1;
-    transform: translateY(-1.5px) rotate(48deg) scale(1.2);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(-1px) rotate(45deg) scale(1);
-  }
-}
-@keyframes kxl-radio-dot-pop {
-  0% {
-    opacity: 0;
-    transform: scale(0);
-  }
-  65% {
-    opacity: 1;
-    transform: scale(1.28);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
 @keyframes kxl-taskbar-rise {
   from {
     opacity: 0;
@@ -1108,20 +863,6 @@
   50% {
     transform: scale(1.25);
     opacity: 0.72;
-  }
-}
-@keyframes kxl-home-popover-bloom {
-  0% {
-    opacity: 0;
-    transform: translateY(12px) scale(0.94);
-  }
-  70% {
-    opacity: 1;
-    transform: translateY(-1px) scale(1.012);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
   }
 }
 @keyframes kxl-slide-from-left {
@@ -1212,7 +953,6 @@
   .app .overlay > .modal .loader-grid > button {
     animation: kxl-comp-hop 440ms var(--motion-spring) backwards;
   }
-  .app .overlay > .modal .choice-trigger,
   .app .overlay > .modal .instance-select-trigger {
     animation: kxl-comp-hop 420ms var(--motion-spring) 95ms backwards;
   }
@@ -1252,57 +992,6 @@
     animation: kxl-depth-reveal 300ms var(--motion-emphasized) backwards;
   }
 
-  /* Dropdown menus & popovers: 3D perspective hinge swing-open + center-expanding ribbon + option hop cascade. */
-  .app .choice-popover,
-  .app .instance-select-menu {
-    transform-origin: 50% 0%;
-    animation: kxl-dropdown-swing-down 360ms var(--motion-emphasized) both;
-  }
-  .app .choice-popover[data-dir="up"],
-  .app .instance-select.drop-up .instance-select-menu,
-  .app .home-popover {
-    transform-origin: 50% 100%;
-    animation: kxl-dropdown-swing-up 360ms var(--motion-emphasized) both;
-  }
-  .app .choice-popover::before,
-  .app .instance-select-menu::before,
-  .app .home-popover::before {
-    content: "";
-    position: sticky;
-    top: 0;
-    display: block;
-    height: 2px;
-    margin-bottom: -2px;
-    border-radius: 999px;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      color-mix(in srgb, var(--accent) 85%, white) 50%,
-      transparent 100%
-    );
-    pointer-events: none;
-    z-index: 4;
-    transform-origin: center;
-    animation: kxl-dropdown-load-ribbon 460ms var(--motion-emphasized) both;
-  }
-  .app .choice-popover .choice-option:nth-child(-n + 10),
-  .app .instance-select-menu button:nth-child(-n + 10),
-  .app .home-popover .home-menu-row:nth-child(-n + 10) {
-    animation: kxl-dropdown-item-hop 320ms var(--motion-spring) backwards;
-  }
-  .app .choice-popover .choice-option:nth-child(-n + 8) > span {
-    animation: none;
-  }
-  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(1) { animation-delay: 24ms; }
-  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(2) { animation-delay: 46ms; }
-  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(3) { animation-delay: 68ms; }
-  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(4) { animation-delay: 90ms; }
-  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(5) { animation-delay: 112ms; }
-  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(6) { animation-delay: 134ms; }
-  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(7) { animation-delay: 156ms; }
-  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(8) { animation-delay: 178ms; }
-  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(9) { animation-delay: 200ms; }
-  .app :is(.choice-popover .choice-option, .instance-select-menu button, .home-popover .home-menu-row):nth-child(10) { animation-delay: 222ms; }
   .app .resource-selection-bar {
     animation: kxl-bar-unfold 280ms var(--motion-emphasized) both;
   }
@@ -1362,69 +1051,6 @@
   }
   78% {
     transform: translate3d(0, 1.5px, 0) scale(0.994);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes kxl-dropdown-swing-down {
-  0% {
-    transform: perspective(900px) rotateX(-14deg) translate3d(0, -10px, 0) scale(0.965);
-  }
-  58% {
-    transform: perspective(900px) rotateX(2.4deg) translate3d(0, 2px, 0) scale(1.006);
-  }
-  82% {
-    transform: perspective(900px) rotateX(-0.6deg) translate3d(0, -0.5px, 0) scale(0.999);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes kxl-dropdown-swing-up {
-  0% {
-    transform: perspective(900px) rotateX(14deg) translate3d(0, 10px, 0) scale(0.965);
-  }
-  58% {
-    transform: perspective(900px) rotateX(-2.4deg) translate3d(0, -2px, 0) scale(1.006);
-  }
-  82% {
-    transform: perspective(900px) rotateX(0.6deg) translate3d(0, 0.5px, 0) scale(0.999);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes kxl-dropdown-load-ribbon {
-  0% {
-    opacity: 0;
-    transform: scaleX(0.08);
-  }
-  35% {
-    opacity: 0.95;
-    transform: scaleX(0.88);
-  }
-  70% {
-    opacity: 0.65;
-    transform: scaleX(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scaleX(1);
-  }
-}
-@keyframes kxl-dropdown-item-hop {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.96);
-  }
-  56% {
-    opacity: 1;
-    transform: translate3d(0, -3px, 0) scale(1);
-  }
-  80% {
-    transform: translate3d(0, 1px, 0) scale(0.996);
   }
   100% {
     opacity: 1;
@@ -1715,13 +1341,6 @@
     animation: kxl-drop-float 1.5s ease-in-out infinite;
   }
 
-  /* Home dock: gentle ambient sheen ribbon on launch button + chevron flip. */
-  .app .home-account-trigger[aria-expanded="true"] > svg:last-child {
-    rotate: 180deg;
-  }
-  .app .home-account-trigger > svg:last-child {
-    transition: rotate 220ms var(--motion-spring);
-  }
   .app .home-launch-button::after {
     content: "";
     position: absolute;
@@ -1964,16 +1583,6 @@
     opacity: 1;
   }
 }
-@keyframes kxl-extra-option {
-  from {
-    translate: -5px 0;
-    opacity: 0.35;
-  }
-  to {
-    translate: 0 0;
-    opacity: 1;
-  }
-}
 @keyframes kxl-extra-mark {
   0% {
     scale: 0.65;
@@ -1986,25 +1595,6 @@
   100% {
     scale: 1;
     opacity: 1;
-  }
-}
-@keyframes kxl-extra-check {
-  from {
-    stroke-dashoffset: 24;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes kxl-extra-thumb {
-  0% {
-    scale: 0.82 1;
-  }
-  55% {
-    scale: 1.12 0.94;
-  }
-  100% {
-    scale: 1;
   }
 }
 @keyframes kxl-extra-empty {

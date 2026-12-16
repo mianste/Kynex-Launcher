@@ -20,7 +20,14 @@ export function privateText(text) {
 }
 export function autoTitle(messages) {
   const user = messages.find((m) => m.role === "user");
-  const first = user ? cleanMessage(user).content : "";
+  const assistant = !user
+    ? messages.find((m) => m.role === "assistant" && m.content?.trim())
+    : null;
+  const first = user
+    ? cleanMessage(user).content
+    : assistant
+      ? cleanMessage(assistant).content.split(/\r?\n/)[0].replace(/^#+\s*/, "")
+      : "";
   return (
     Array.from(
       privateText(first)

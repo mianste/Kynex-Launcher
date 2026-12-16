@@ -1,3 +1,4 @@
+import { ChoiceInput } from "../../components/ui/LiquidInputs";
 import { useEffect, useState } from "react";
 import { PackageOpen, RotateCcw } from "lucide-react";
 import { Button, ChoiceSelect, Field, Input, Modal } from "../../components/ui";
@@ -151,7 +152,7 @@ export function ExportPack({ id }) {
               </Button>
             </div>
             <label className="export-option">
-              <input type="checkbox" checked disabled />
+              <ChoiceInput type="checkbox" checked disabled />
               <span>游戏本体</span>
               <small>
                 Minecraft {options.instance.version}
@@ -179,7 +180,7 @@ export function ExportPack({ id }) {
                   key={group.id}
                 >
                   <label className="export-option">
-                    <input
+                    <ChoiceInput
                       type="checkbox"
                       aria-label={`导出${group.label}`}
                       checked={selected.includes(group.id)}
@@ -212,7 +213,7 @@ export function ExportPack({ id }) {
                       <div>
                         {group.items.map((file) => (
                           <label className="export-option" key={file.path}>
-                            <input
+                            <ChoiceInput
                               type="checkbox"
                               aria-label={`导出文件 ${file.path}`}
                               checked={
@@ -281,7 +282,7 @@ export function ExportPack({ id }) {
               </ChoiceSelect>
             </Field>
             <label className="export-option">
-              <input
+              <ChoiceInput
                 type="checkbox"
                 aria-label="打包资源文件"
                 checked={format !== "mrpack" || bundle}

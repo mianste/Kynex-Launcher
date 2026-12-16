@@ -1,3 +1,21 @@
+# v2.4.0
+
+- 更新了新功能，修复了bug。傍晚吹着晚风打包新版本，心情很舒畅
+
+[下载 v2.4.0](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.4.0)
+
+# v2.3.14
+
+- 更新了新功能，修复了bug。早起喝了杯热豆浆，神清气爽
+
+[下载 v2.3.14](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.3.14)
+
+# v2.3.13
+
+- 更新了新功能，修复了bug。下午晒了会儿太阳，整个人暖洋洋的
+
+[下载 v2.3.13](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.3.13)
+
 # v2.3.12
 
 - 更新了新功能，修复了bug。晚上听着歌干完活，感觉挺轻松

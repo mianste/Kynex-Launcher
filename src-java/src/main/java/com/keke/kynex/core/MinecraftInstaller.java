@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
@@ -99,7 +100,7 @@ final class MinecraftInstaller {
         Path staging = Files.createTempDirectory(stagingRoot, "instance-");
         Path destination = instanceRoot.resolve(id);
         try {
-            prepareClient(root, staging, version, mirror, progress);
+            prepareClient(root, staging, game, version, mirror, threads, progress);
             if (loader.equals("forge") || loader.equals("neoforge")) {
                 version = forge.install(root, staging, version, settings, loader, loaderVersion, mirror, progress);
             }
@@ -139,15 +140,58 @@ final class MinecraftInstaller {
         }
     }
 
-    private void prepareClient(Path root, Path staging, JsonObject version, boolean mirror, Progress progress) throws IOException {
+    private void prepareClient(Path root, Path staging, String game, JsonObject version, boolean mirror,
+                               int threads, Progress progress) throws IOException {
         JsonObject client = object(object(version.get("downloads")).get("client"));
         String clientHash = text(client, "sha1", "");
         Path clientFile = staging.resolve("client.jar");
         Path cache = clientHash.matches("[a-fA-F0-9]{40}")
             ? GameFiles.target(root, "cache/game-clients/" + clientHash + "/client.jar") : clientFile;
-        progress.update("准备游戏客户端", 0, 1);
-        downloads.file(required(client, "url"), mirror, cache, clientHash, GameDownloads.FILE_LIMIT, progress::stopped);
-        if (!cache.equals(clientFile)) Files.copy(cache, clientFile);
+        int size = 0;
+        if (client.has("size") && client.get("size").isJsonPrimitive()) {
+            try { size = Integer.parseInt(client.get("size").getAsString()); }
+            catch (NumberFormatException invalid) { throw new IOException("游戏客户端大小无效", invalid); }
+        }
+        if (size < 0 || size > GameDownloads.FILE_LIMIT) throw new IOException("游戏客户端大小无效");
+        progress.update("准备游戏客户端", 0, 1, "检查本地缓存");
+        check(progress::stopped);
+        if (size > 0 && !cache.equals(clientFile) && !Files.exists(cache, LinkOption.NOFOLLOW_LINKS)
+                && reuseClient(root, game, size, clientHash, clientFile, progress)) return;
+        downloads.client(required(client, "url"), mirror, cache, clientHash, size, threads, progress);
+        check(progress::stopped);
+        if (!cache.equals(clientFile)) {
+            progress.update("写入游戏客户端", 0, 1, "复制已校验的客户端");
+            Files.copy(cache, clientFile);
+        }
+    }
+
+    // Imported instances may already contain the exact client even without a
+    // launcher cache entry. Read only regular files in the chosen game root.
+    private static boolean reuseClient(Path root, String game, int size, String hash, Path staging,
+                                       Progress progress) throws IOException {
+        Path base = root.toRealPath();
+        var candidates = new ArrayList<Path>();
+        candidates.add(base.resolve("versions").resolve(game).resolve(game + ".jar"));
+        try (var installed = Files.list(base.resolve("instances"))) {
+            installed.map(path -> path.resolve("client.jar")).forEach(candidates::add);
+        }
+        for (Path candidate : candidates) {
+            check(progress::stopped);
+            try {
+                if (!Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS)
+                        || !candidate.toRealPath().equals(candidate) || Files.size(candidate) != size) continue;
+                progress.update("校验本地客户端", 0, size, "检查已有的游戏文件");
+                Files.copy(candidate, staging);
+                if (GameDownloads.matches(staging, hash, progress::stopped)) {
+                    progress.update("复用本地客户端", size, size, "文件校验通过，无需重新下载");
+                    return true;
+                }
+            } catch (IOException unavailable) {
+                check(progress::stopped);
+            }
+            Files.deleteIfExists(staging);
+        }
+        return false;
     }
 
     private void prepare(Path root, Path staging, JsonObject version, LaunchManifest.Platform platform, boolean mirror,
@@ -160,6 +204,7 @@ final class MinecraftInstaller {
         }
 
         if (version.get("assetIndex") instanceof JsonObject assetIndex) {
+            progress.update("读取游戏资源索引", 0, 1, "准备资源文件列表");
             String index = required(assetIndex, "id");
             LaunchManifest.safeName(index);
             Path indexFile = GameFiles.target(root, "assets/indexes/" + index + ".json");

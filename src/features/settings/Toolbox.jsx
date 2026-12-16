@@ -43,8 +43,8 @@ function taskStatusBadge(task) {
     case "downloading":
       return {
         label: task.multiThread
-          ? `${Math.max(1, task.activeThreads || task.configuredThreads)} 线加速中`
-          : "普通下载中",
+          ? `${task.activeThreads ?? 0} / ${task.configuredThreads} 路`
+          : task.configuredThreads > 1 ? "来源不支持分段，单路下载" : "单路下载",
         tone: "ok",
       };
     case "error":
@@ -76,9 +76,9 @@ export function Toolbox() {
   const [saveDir, setSaveDir] = useState(
     () => s.settings.toolboxDownloadDir || "",
   );
-  const [threads, setThreads] = useState(() =>
-    clampDownloadThreads(s.settings.threads, 16),
-  );
+  const threads = clampDownloadThreads(s.settings.toolboxThreads ?? s.settings.threads, 16);
+  const [emptyThreads, setEmptyThreads] = useState(false);
+  const setThreads = (value) => s.updateSettings({ toolboxThreads: clampDownloadThreads(value, 1) });
   const [urlError, setUrlError] = useState("");
   const [starting, setStarting] = useState(false);
   const [tasks, setTasks] = useState([]);
@@ -210,7 +210,7 @@ export function Toolbox() {
         url: targetUrl,
         directory: override?.directory ?? saveDir,
         filename: override?.filename ?? customFilename.trim(),
-        threads: clampDownloadThreads(override?.threads ?? threads, 16),
+        threads,
       });
       upsertTask(task);
       if (!override) {
@@ -315,7 +315,7 @@ export function Toolbox() {
               </div>
             </div>
           </div>
-          <Badge tone="ok">{threads} 线加速</Badge>
+          <Badge tone="ok">上限 {threads} 路</Badge>
         </div>
 
         <form
@@ -402,7 +402,7 @@ export function Toolbox() {
           <div className="toolbox-threads-info">
             <Gauge size={15} />
             <span>
-              同时用几条线下载（最高 64 条，对面不支持拆分就自动单线直下）
+              新任务和重试使用此并发上限。来源不支持分段时自动用单路下载。
             </span>
           </div>
           <div className="toolbox-threads-controls">
@@ -423,10 +423,13 @@ export function Toolbox() {
               type="number"
               min={1}
               max={64}
-              value={threads}
-              onChange={(event) =>
-                setThreads(clampDownloadThreads(event.target.value, 1))
-              }
+              value={emptyThreads ? "" : threads}
+              onBlur={() => setEmptyThreads(false)}
+              onChange={(event) => {
+                const raw = event.target.value;
+                setEmptyThreads(raw === "");
+                if (raw) setThreads(raw);
+              }}
             />
           </div>
         </div>
@@ -464,7 +467,6 @@ export function Toolbox() {
                               void startDownload({
                                 url: task.url,
                                 directory: task.directory,
-                                threads: task.configuredThreads,
                               })
                             }
                           >

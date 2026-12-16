@@ -292,3 +292,26 @@ covered by the Apache License 2.0.
 licenses/opencc-js-LICENSE.txt
 licenses/opencc-js-THIRD-PARTY-LICENSES.md
 
+===== Liquid Glass UI =====
+
+GlassCard, GlassLayer, GlassLens, GlassPopup, Switch, Checkbox, shared glass controls,
+engine and DOM snapshot
+Copyright (c) 2026 Bilal Abdullah Gürşen. Distributed under the MIT License.
+https://github.com/bilalgursen/liquid-glass
+licenses/Liquid-Glass-UI-MIT.txt
+
+===== UI SDK =====
+
+@ui-sdk/core and @ui-sdk/react 0.1.0-beta.13
+https://github.com/vercel-labs/ui
+Apache License 2.0
+licenses/UI-SDK-Apache-2.0.txt
+
+
+===== Minecraft and loader download mirrors =====
+
+BMCLAPI usage terms: https://bmclapidoc.bangbang93.com/
+Additional Maven mirror: https://mirrors.qlu.edu.cn/bmclapi/
+Additional Maven mirror for verified dependencies: https://mirrors.cernet.edu.cn/bmclapi/
+Files retrieved on demand remain subject to the licenses of their original publishers.
+This update does not bundle downloaded game clients, installer JARs or their dependencies.

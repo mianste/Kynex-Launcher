@@ -25,7 +25,7 @@ final class WindowsHttps {
         try {
             process = new ProcessBuilder(client.toString(), "--disable", "--silent", "--fail", "--proto", "=https",
             "--location", "--max-redirs", "0", "--user-agent", "Kynex Launcher",
-            "--connect-timeout", "7", "--max-time", "600", "--speed-limit", "1024", "--speed-time", "10",
+            "--connect-timeout", "15", "--max-time", "600", "--speed-limit", "1024", "--speed-time", "25",
             "--max-filesize", Long.toString(limit), "--", url.toASCIIString())
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
         } catch (IOException unavailable) {

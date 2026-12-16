@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Bot,
   X,
@@ -14,9 +14,13 @@ import {
   Plus,
 } from "lucide-react";
 import { Button } from "../../components/ui";
+import { ControlGlass } from "../../components/ui/LiquidGlass";
 import { api, desktop, pickFile, saveFile } from "../../lib/bridge";
 import { useStore, guarded } from "../../store";
-import { useDiagnosis } from "../diagnose/AiDiagnosis";
+import {
+  useDiagnosis,
+  diagnosisAssistantMessage,
+} from "../diagnose/AiDiagnosis";
 import { catalogCache, appendCatalog } from "../download/catalogCache";
 import {
   localizeProject,
@@ -138,6 +142,12 @@ export function Assistant({ ready }) {
   const activeRequest = useRef(null);
   const listenerReady = useRef(null);
   const follow = useRef(true);
+  const recordedDiagnosis = useRef(null);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  const scrollMetrics = useRef({ top: 0, height: 0, client: 0 });
   useEffect(() => {
     if (!desktop || !open || historyOpen) return;
     const drop = (event) => {
@@ -377,26 +387,70 @@ export function Assistant({ ready }) {
     }
   }, [d.open]);
   useEffect(() => {
-    if (d.event?.autoDiagnosis) return;
-    if (d.event?.status === "done" && d.event.report) {
-      const report = d.event.report;
-      M((previous) => [
-        ...previous,
-        { role: "assistant", content: "## 日志分析\n\n" + report },
-      ]);
+    if (!d.event || recordedDiagnosis.current === d.event) return;
+    const record = diagnosisAssistantMessage(d.event);
+    if (record) {
+      recordedDiagnosis.current = d.event;
+      follow.current = true;
+      M((previous) => [...previous, record]);
+      return;
     }
-    if (d.event?.status === "error")
+    if (!d.event.autoDiagnosis && d.event.status === "error") {
+      recordedDiagnosis.current = d.event;
       E(d.event.error || "日志分析未完成，请重试");
+    }
   }, [d.event]);
   useEffect(() => {
     if (open && d.unread) d.markRead();
   }, [open, d.unread]);
-  useEffect(() => {
+  const pinToBottom = () => {
     const body = scroll.current;
     if (!body) return;
-    if (!messages.length && !busy) body.scrollTop = 0;
-    else if (follow.current) body.scrollTop = body.scrollHeight;
-  }, [messages, busy, open]);
+    if (!messagesRef.current.length && !busyRef.current) body.scrollTop = 0;
+    else body.scrollTop = body.scrollHeight;
+    scrollMetrics.current = {
+      top: body.scrollTop,
+      height: body.scrollHeight,
+      client: body.clientHeight,
+    };
+  };
+  useLayoutEffect(() => {
+    if (!open) return;
+    follow.current = true;
+    pinToBottom();
+    const frame = requestAnimationFrame(() => {
+      if (follow.current) pinToBottom();
+    });
+    const body = scroll.current;
+    let observer;
+    if (body && typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(() => {
+        if (follow.current) pinToBottom();
+      });
+      observer.observe(body);
+      const list = body.querySelector(".assistant-conversation");
+      if (list) observer.observe(list);
+    }
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [open, session.id]);
+  useLayoutEffect(() => {
+    if (!open || historyOpen) return;
+    const body = scroll.current;
+    if (!body) return;
+    if (!messages.length && !busy) {
+      body.scrollTop = 0;
+      scrollMetrics.current = {
+        top: 0,
+        height: body.scrollHeight,
+        client: body.clientHeight,
+      };
+    } else if (follow.current) {
+      pinToBottom();
+    }
+  }, [messages, busy, open, historyOpen, d.event?.status, logSnapshot]);
   useEffect(() => {
     ++serial.current;
     R([]);
@@ -714,12 +768,15 @@ export function Assistant({ ready }) {
     <>
       <button
         className="assistant-orb"
+        data-glass-host=""
+        data-fixed-ink=""
         data-guide="assistant"
         aria-label="打开 AI 助手"
         aria-expanded={open}
         title="Kynex AI 助手"
         onClick={() => O(!open)}
       >
+        <ControlGlass moving pull pulse={open} pulseHold={0.12} />
         <Bot size={29} />
         {(d.unread || insights.unread) && (
           <span
@@ -756,9 +813,27 @@ export function Assistant({ ready }) {
             ref={scroll}
             onScroll={() => {
               const node = scroll.current;
-              if (node)
-                follow.current =
-                  node.scrollHeight - node.scrollTop - node.clientHeight < 72;
+              if (!node) return;
+              const prev = scrollMetrics.current;
+              const remaining =
+                node.scrollHeight - node.scrollTop - node.clientHeight;
+              const layoutShifted =
+                node.clientHeight !== prev.client ||
+                node.scrollHeight !== prev.height;
+              if (
+                follow.current &&
+                layoutShifted &&
+                node.scrollTop >= prev.top
+              ) {
+                pinToBottom();
+                return;
+              }
+              follow.current = remaining < 72;
+              scrollMetrics.current = {
+                top: node.scrollTop,
+                height: node.scrollHeight,
+                client: node.clientHeight,
+              };
             }}
           >
             <InsightPanel {...insights} />

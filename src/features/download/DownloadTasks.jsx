@@ -2,6 +2,7 @@ import {
   Download,
   CheckCircle2,
   CircleAlert,
+  Loader2,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -46,20 +47,25 @@ export function DownloadTasks({ onClose }) {
         )}
         {entries.map(([id, t]) => {
           const ended = t.finished || !!t.error;
+          const cancelling = !ended && (t.cancelling || t.stage === "正在取消");
           const completion = t.finished && !t.error ? t.completion : undefined;
           const detail = completion
             ? completion.detail
             : t.error ||
-              (ended ? "已完成" : t.detail || `${t.done} / ${t.total}`);
+              (ended ? (t.stage === "已取消" ? "任务已取消" : "已完成") : t.detail || `${t.done} / ${t.total}`);
           return (
             <article className="download-task-card" key={id}>
               <div className="download-task-heading">
                 {t.error ? (
-                  <CircleAlert size={22} />
+                  <CircleAlert size={22} className="download-task-icon error" />
                 ) : ended ? (
-                  <CheckCircle2 size={22} />
+                  <CheckCircle2 size={22} className="download-task-icon done" />
+                ) : cancelling ? (
+                  <Loader2 size={22} className="download-task-icon spin" />
                 ) : (
-                  <Download size={22} />
+                  <span className="download-task-icon active" aria-hidden="true">
+                    <Download size={20} />
+                  </span>
                 )}
                 <div>
                   <strong>{t.name || "下载任务"}</strong>
@@ -67,10 +73,25 @@ export function DownloadTasks({ onClose }) {
                 </div>
                 {!ended && (
                   <Button
-                    onClick={() => guarded(() => api("cancel", { taskId: id }))}
+                    busy={cancelling}
+                    disabled={cancelling}
+                    onClick={() => {
+                      useStore.setState((state) => ({
+                        tasks: {
+                          ...state.tasks,
+                          [id]: {
+                            ...state.tasks[id],
+                            cancelling: true,
+                            stage: "正在取消",
+                            detail: "正在停止任务并清理临时文件",
+                          },
+                        },
+                      }));
+                      return guarded(() => api("cancel", { taskId: id }));
+                    }}
                   >
                     <X size={14} />
-                    取消
+                    {cancelling ? "正在取消" : "取消"}
                   </Button>
                 )}
               </div>
@@ -82,7 +103,13 @@ export function DownloadTasks({ onClose }) {
                 <Button
                   onClick={() =>
                     guarded(async () => {
-                      await api(t.action, t.payload);
+                      const gameInstall = t.action === "install" || t.action === "import_pack" ||
+                        (t.action === "install_project" && t.payload.kind === "modpacks");
+                      const payload = gameInstall ? {
+                        ...t.payload,
+                        settings: { ...t.payload.settings, threads: useStore.getState().settings.threads },
+                      } : t.payload;
+                      await api(t.action, payload);
                       await useStore.getState().refresh();
                     })
                   }

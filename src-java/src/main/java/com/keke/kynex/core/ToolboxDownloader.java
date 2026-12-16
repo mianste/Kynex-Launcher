@@ -23,11 +23,9 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -47,8 +45,6 @@ final class ToolboxDownloader implements AutoCloseable {
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 20_000;
     private static final int BUFFER_SIZE = 64 * 1024;
-    private static final long MIN_MULTITHREAD_BYTES = 128L * 1024;
-    private static final long MIN_CHUNK_BYTES = 128L * 1024;
     private static final long MAX_CHUNK_BYTES = 4L * 1024 * 1024;
     private static final long PROGRESS_INTERVAL_MS = 200;
     private static final int MAX_HISTORY = 30;
@@ -190,7 +186,7 @@ final class ToolboxDownloader implements AutoCloseable {
             task.savePath = destination.toString();
             task.totalBytes = probe.totalBytes();
             boolean useMultiThread = probe.supportsRange()
-                && probe.totalBytes() >= MIN_MULTITHREAD_BYTES
+                && probe.totalBytes() > 1
                 && task.configuredThreads > 1;
             task.multiThread = useMultiThread;
             task.status = "downloading";
@@ -198,7 +194,14 @@ final class ToolboxDownloader implements AutoCloseable {
 
             partFile = task.directory.resolve("." + task.filename + "." + task.id.substring(0, 8) + ".kxlpart");
             if (useMultiThread) {
-                downloadMultiThreaded(probe.resolvedUrl(), probe.totalBytes(), partFile, task);
+                try {
+                    downloadMultiThreaded(probe.resolvedUrl(), probe.totalBytes(), partFile, task);
+                } catch (RangeUnavailable unsupported) {
+                    task.checkCancelled();
+                    Files.deleteIfExists(partFile);
+                    task.resetForSingleStream();
+                    downloadSingleStream(probe.resolvedUrl(), probe.totalBytes(), partFile, task);
+                }
             } else {
                 downloadSingleStream(probe.resolvedUrl(), probe.totalBytes(), partFile, task);
             }
@@ -244,15 +247,15 @@ final class ToolboxDownloader implements AutoCloseable {
             String disposition = conn.getHeaderField("Content-Disposition");
             String suggested = extractFilename(disposition, resolved);
             if (status == HttpURLConnection.HTTP_PARTIAL) {
-                long total = parseContentRangeTotal(conn.getHeaderField("Content-Range"));
-                if (total <= 0) total = conn.getContentLengthLong();
-                return new ProbeResult(resolved, total, total > 0, suggested);
+                String range = conn.getHeaderField("Content-Range");
+                long total = parseContentRangeTotal(range);
+                boolean valid = total > 0 && ("bytes 0-0/" + total).equalsIgnoreCase(range.trim());
+                return new ProbeResult(resolved, valid ? total : -1, valid, suggested);
             }
             if (status == HttpURLConnection.HTTP_OK) {
                 long total = conn.getContentLengthLong();
-                String acceptRanges = conn.getHeaderField("Accept-Ranges");
-                boolean rangeCapable = total > 0 && "bytes".equalsIgnoreCase(acceptRanges);
-                return new ProbeResult(resolved, total, rangeCapable, suggested);
+                // A 200 reply ignored our Range request, even when Accept-Ranges advertises bytes.
+                return new ProbeResult(resolved, total, false, suggested);
             }
             if (status == 416 || status == 400 || status == 501) {
                 conn.disconnect();
@@ -278,34 +281,33 @@ final class ToolboxDownloader implements AutoCloseable {
         }
     }
 
+    private static final class RangeUnavailable extends IOException {
+        RangeUnavailable() { super("服务器未按请求返回分段数据"); }
+    }
+
     private void downloadMultiThreaded(URI url, long totalBytes, Path partFile, Task task) throws IOException {
-        long chunkSize = Math.max(MIN_CHUNK_BYTES, Math.min(MAX_CHUNK_BYTES, Math.ceilDiv(totalBytes, task.configuredThreads * 2L)));
-        var queue = new ConcurrentLinkedQueue<Chunk>();
-        for (long start = 0; start < totalBytes; start += chunkSize) {
-            long end = Math.min(totalBytes - 1, start + chunkSize - 1);
-            queue.add(new Chunk(start, end));
-        }
-        int workerCount = Math.min(task.configuredThreads, queue.size());
+        int workerCount = (int) Math.min(task.configuredThreads, totalBytes);
+        // A fixed minimum chunk size would silently reduce concurrency for small downloads.
+        long chunks = Math.max(workerCount, Math.ceilDiv(totalBytes, MAX_CHUNK_BYTES));
+        long chunkSize = totalBytes / chunks;
+        long extra = totalBytes % chunks;
+        var next = new AtomicLong();
         try (FileChannel channel = FileChannel.open(partFile, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
              ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
-            List<Future<?>> futures = new ArrayList<>(workerCount);
+            var completed = new java.util.concurrent.ExecutorCompletionService<Void>(pool);
             for (int i = 0; i < workerCount; i++) {
-                futures.add(pool.submit(() -> {
-                    int now = task.activeThreads.incrementAndGet();
-                    task.peakThreads.accumulateAndGet(now, Math::max);
-                    try {
-                        for (Chunk chunk; (chunk = queue.poll()) != null;) {
-                            task.checkCancelled();
-                            downloadChunkWithRetry(url, chunk, channel, task);
-                        }
-                        return null;
-                    } finally {
-                        task.activeThreads.decrementAndGet();
+                completed.submit(() -> {
+                    for (long index; (index = next.getAndIncrement()) < chunks;) {
+                        task.checkCancelled();
+                        long start = index * chunkSize + Math.min(index, extra);
+                        long end = start + chunkSize - 1 + (index < extra ? 1 : 0);
+                        downloadChunkWithRetry(url, new Chunk(start, end), channel, task);
                     }
-                }));
+                    return null;
+                });
             }
             try {
-                for (Future<?> future : futures) future.get();
+                for (int i = 0; i < workerCount; i++) completed.take().get();
             } catch (ExecutionException failure) {
                 task.cancelAllConnections();
                 pool.shutdownNow();
@@ -318,7 +320,7 @@ final class ToolboxDownloader implements AutoCloseable {
                 throw new IOException("下载已取消", interrupted);
             }
             task.checkCancelled();
-            if (channel.size() != totalBytes) {
+            if (channel.size() != totalBytes || task.downloadedBytes.get() != totalBytes) {
                 throw new IOException("下载文件长度不完整（已写入 " + channel.size() + " / " + totalBytes + " 字节）");
             }
         }
@@ -330,12 +332,15 @@ final class ToolboxDownloader implements AutoCloseable {
         for (int attempt = 1; attempt <= 3; attempt++) {
             task.checkCancelled();
             HttpURLConnection conn = null;
+            task.beginTransfer();
             try {
                 conn = openWithRedirects(url, "bytes=" + cursor + "-" + chunk.end(), task);
                 int status = conn.getResponseCode();
-                if (status != HttpURLConnection.HTTP_PARTIAL) {
-                    throw new IOException("分段下载返回 HTTP " + status);
-                }
+                if (status == HttpURLConnection.HTTP_OK || status == 416) throw new RangeUnavailable();
+                if (status != HttpURLConnection.HTTP_PARTIAL) throw new IOException("分段下载返回 HTTP " + status);
+                String expected = "bytes " + cursor + "-" + chunk.end() + "/" + task.totalBytes;
+                String range = conn.getHeaderField("Content-Range");
+                if (range == null || !expected.equalsIgnoreCase(range.trim())) throw new RangeUnavailable();
                 try (InputStream input = conn.getInputStream()) {
                     byte[] buffer = new byte[BUFFER_SIZE];
                     while (cursor <= chunk.end()) {
@@ -351,32 +356,34 @@ final class ToolboxDownloader implements AutoCloseable {
                     }
                 }
                 return;
+            } catch (RangeUnavailable unsupported) {
+                throw unsupported;
             } catch (IOException error) {
                 lastError = error;
                 if (task.cancelled.get() || attempt >= 3) break;
-                try {
-                    Thread.sleep(300L * attempt);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    throw new IOException("下载已取消", interrupted);
-                }
             } finally {
+                task.activeThreads.decrementAndGet();
                 if (conn != null) {
                     task.untrack(conn);
                     conn.disconnect();
                 }
+            }
+            try {
+                Thread.sleep(300L * attempt);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IOException("下载已取消", interrupted);
             }
         }
         throw lastError != null ? lastError : new IOException("分段下载失败");
     }
 
     private void downloadSingleStream(URI url, long expectedBytes, Path partFile, Task task) throws IOException {
-        task.activeThreads.set(1);
-        task.peakThreads.accumulateAndGet(1, Math::max);
+        task.beginTransfer();
         HttpURLConnection conn = openWithRedirects(url, null, task);
         try {
             int status = conn.getResponseCode();
-            if (status != HttpURLConnection.HTTP_OK && status != HttpURLConnection.HTTP_PARTIAL) {
+            if (status != HttpURLConnection.HTTP_OK) {
                 throw new IOException("下载服务器返回 HTTP " + status);
             }
             long length = expectedBytes > 0 ? expectedBytes : conn.getContentLengthLong();
@@ -614,6 +621,21 @@ final class ToolboxDownloader implements AutoCloseable {
             if (cancelled.get() || Thread.currentThread().isInterrupted()) {
                 throw new IOException("下载已取消");
             }
+        }
+
+        void beginTransfer() {
+            int active = activeThreads.incrementAndGet();
+            int previous = peakThreads.getAndAccumulate(active, Math::max);
+            if (active > previous && (active == configuredThreads || active == 1)) emit(true);
+        }
+
+        synchronized void resetForSingleStream() {
+            multiThread = false;
+            downloadedBytes.set(0);
+            speedWindow.clear();
+            speedBytesPerSec = 0;
+            etaSeconds = -1;
+            emit(true);
         }
 
         void recordBytes(int count) {

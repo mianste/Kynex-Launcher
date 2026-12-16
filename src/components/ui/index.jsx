@@ -1,7 +1,18 @@
+import { Switch as GlassSwitch } from "../liquid-glass/controls/Switch";
+import { RangeInput } from "./LiquidInputs";
+import { ControlGlass } from "./LiquidGlass";
+import { GlassLens } from "../liquid-glass/glass-lens";
 import { pressWave } from "../../lib/motionFeedback";
 import { ChoiceSelect } from "./ChoiceSelect";
 export { ChoiceSelect } from "./ChoiceSelect";
-import { useEffect, useContext, useRef, useId, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useContext,
+  useRef,
+  useId,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { X, Search, LoaderCircle, Check } from "lucide-react";
 import { useStore } from "../../store";
@@ -38,7 +49,6 @@ export function MemorySlider({
   label = "内存分配",
 }) {
   const safe = Math.min(max, Math.max(min, value || min));
-  const fill = ((safe - min) / (max - min)) * 100;
   const gb = (safe / 1024).toFixed(safe % 1024 === 0 ? 0 : 1);
   return (
     <div className="memory-slider">
@@ -46,14 +56,12 @@ export function MemorySlider({
         <b>{safe} MB</b>
         <span>{gb} GB</span>
       </div>
-      <input
-        type="range"
+      <RangeInput
         aria-label={label}
         min={min}
         max={max}
         step={step}
         value={safe}
-        style={{ "--fill": `${fill}%` }}
         onChange={(event) => onChange(Number(event.target.value))}
       />
       <div className="memory-slider-scale">
@@ -87,13 +95,29 @@ export function SearchInput({ value, onChange, placeholder = "搜索…" }) {
   // 避免只输入一两个字符时被拼音中间态覆盖、看起来“搜索没反应”。
   const [draft, setDraft] = useState(value);
   const composing = useRef(false);
+  const input = useRef(null);
+  function clear() {
+    setDraft("");
+    onChange("");
+    input.current?.focus();
+  }
   useEffect(() => {
     setDraft(value);
   }, [value]);
   return (
-    <label className="search">
+    <div
+      className="search"
+      data-glass-host=""
+      data-fixed-ink=""
+      data-filled={!!draft || undefined}
+      onClick={(event) => {
+        if (!event.target.closest("button")) input.current?.focus();
+      }}
+    >
+      <ControlGlass moving pulse={!!draft} />
       <Search size={16} />
       <input
+        ref={input}
         aria-label={placeholder}
         value={draft}
         placeholder={placeholder}
@@ -111,7 +135,12 @@ export function SearchInput({ value, onChange, placeholder = "搜索…" }) {
           onChange(event.currentTarget.value);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+          if (event.nativeEvent.isComposing || composing.current) return;
+          if (event.key === "Escape" && draft) {
+            event.preventDefault();
+            event.stopPropagation();
+            clear();
+          } else if (event.key === "Enter") {
             composing.current = false;
             onChange(event.currentTarget.value);
           }
@@ -122,7 +151,18 @@ export function SearchInput({ value, onChange, placeholder = "搜索…" }) {
           if (!composing.current) onChange(next);
         }}
       />
-    </label>
+      {draft && (
+        <button
+          type="button"
+          className="search-clear"
+          aria-label="清空搜索"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={clear}
+        >
+          <X size={13} />
+        </button>
+      )}
+    </div>
   );
 }
 export function Badge({ children, tone = "" }) {
@@ -140,18 +180,47 @@ export function Chip({ children, active, onClick }) {
   );
 }
 export function Switch({ on, change, label, disabled = false }) {
+  const color = useStore((state) => state.settings.accent);
+  const [pending, setPending] = useState(false);
+  const [revision, reset] = useState(0);
+  const [requested, setRequested] = useState(null);
+  // The kit responds optimistically. Restore the actual value if the user
+  // cancels a picker or the desktop refuses a change.
+  useLayoutEffect(() => {
+    if (requested === null) return;
+    if (requested !== !!on) reset((value) => value + 1);
+    setRequested(null);
+  }, [requested, on]);
+
+  async function update(next) {
+    if (next === !!on || disabled || pending) return;
+    try {
+      const result = change(next);
+      if (result?.then) {
+        setPending(true);
+        await result;
+      }
+    } finally {
+      setPending(false);
+      setRequested(next);
+    }
+  }
+
   return (
-    <button
-      type="button"
-      className={`switch ${on ? "on" : ""}`}
-      role="switch"
-      disabled={disabled}
-      aria-checked={on}
-      aria-label={label}
-      onClick={() => change(!on)}
-    >
-      <i />
-    </button>
+    <div className="switch" aria-busy={pending || undefined}>
+      <GlassSwitch
+        key={revision}
+        checked={!!on}
+        label={label}
+        disabled={disabled || pending}
+        onChange={update}
+        size="sm"
+        color={color}
+        refraction={30}
+        lensScale={1.55}
+        knobBounce={0.32}
+      />
+    </div>
   );
 }
 export function Card({ children, className = "" }) {
@@ -159,17 +228,30 @@ export function Card({ children, className = "" }) {
 }
 export function Tabs({ items, value, onChange }) {
   return (
-    <div className="tabs motion-tabs" role="tablist">
+    <div className="tabs motion-tabs" role="tablist" data-glass-host="">
+      <GlassLens value={value} />
       {items.map((t) => (
         <button
           key={t}
           role="tab"
           data-guide-tab={t}
+          data-fixed-ink={t === value ? "" : undefined}
           aria-selected={t === value}
           className={t === value ? "on" : ""}
           onClick={() => onChange(t)}
         >
-          {t}
+          {t === value && (
+            <span data-glass-highlight="" aria-hidden="true">
+              <span className="tab-rest-glass" data-glass-host="">
+                <ControlGlass
+                  moving
+                  swell={false}
+                  except="[data-glass-highlight]"
+                />
+              </span>
+            </span>
+          )}
+          <span className="relative">{t}</span>
         </button>
       ))}
     </div>
@@ -317,12 +399,18 @@ export function Modal({
         <header>
           <h2 id={id}>{title}</h2>
           {!hideCloseButton && (
-            <button aria-label="关闭弹窗" disabled={closeDisabled} onClick={close}>
+            <button
+              aria-label="关闭弹窗"
+              disabled={closeDisabled}
+              onClick={close}
+            >
               <X size={18} />
             </button>
           )}
         </header>
-        <div className="modal-body">{children}</div>
+        <div className="modal-body">
+          {children}
+        </div>
         {footer && <footer>{footer}</footer>}
       </div>
     </div>,
@@ -352,9 +440,24 @@ export function Toast() {
     </MotionPresence>
   );
 }
-export function ProgressBar({ done, total }) {
+export function ProgressBar({ done, total, active = true }) {
+  const safeTotal = Number(total) || 0;
+  const safeDone = Number(done) || 0;
+  const indeterminate = active && (safeTotal <= 0 || safeDone <= 0);
+  const percent = indeterminate
+    ? 0
+    : Math.max(0, Math.min(100, (safeDone / Math.max(1, safeTotal)) * 100));
   return (
-    <progress max={Math.max(1, total)} value={done} aria-label="任务进度" />
+    <div
+      className={`progress-bar${indeterminate ? " indeterminate" : ""}${active ? " active" : ""}`}
+      role="progressbar"
+      aria-label="任务进度"
+      aria-valuemin={0}
+      aria-valuemax={Math.max(1, safeTotal)}
+      aria-valuenow={indeterminate ? undefined : safeDone}
+    >
+      <i style={indeterminate ? undefined : { width: `${percent.toFixed(2)}%` }} />
+    </div>
   );
 }
 export function Tooltip({ children, text }) {

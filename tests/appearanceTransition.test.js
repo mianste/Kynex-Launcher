@@ -22,9 +22,9 @@ describe("外观过渡", () => {
     const { changesAppearance, transitionAppearance } =
       await import("../src/lib/appearanceTransition");
     expect(changesAppearance({ memory: 4096, uiOpacity: 59 })).toBe(false);
-    expect(changesAppearance({ theme: "liquid" })).toBe(true);
-    await transitionAppearance(settings, { theme: "liquid" }, apply);
-    expect(apply).toHaveBeenCalledExactlyOnceWith({ theme: "liquid" });
+    expect(changesAppearance({ theme: "system" })).toBe(true);
+    await transitionAppearance(settings, { theme: "system" }, apply);
+    expect(apply).toHaveBeenCalledExactlyOnceWith({ theme: "system" });
   });
   it("commits background switches immediately and cancels stale theme snapshots", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
@@ -72,10 +72,10 @@ describe("外观过渡", () => {
     const { transitionAppearance } =
       await import("../src/lib/appearanceTransition");
     const first = transitionAppearance(settings, { theme: "dark" }, apply);
-    const second = transitionAppearance(settings, { theme: "liquid" }, apply);
+    const second = transitionAppearance(settings, { theme: "system" }, apply);
     await Promise.all([first, second]);
     expect(snapshots[0].skipTransition).toHaveBeenCalledOnce();
-    expect(apply).toHaveBeenCalledExactlyOnceWith({ theme: "liquid" });
+    expect(apply).toHaveBeenCalledExactlyOnceWith({ theme: "system" });
   });
   it("keeps the whole window opaque when snapshot transitions are unavailable", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false }));

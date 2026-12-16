@@ -24,8 +24,11 @@ final class ToolboxTest {
         byte[] payload = new byte[1_600_000];
         for (int i = 0; i < payload.length; i++) payload[i] = (byte) ((i * 31 + 17) & 0xFF);
         var rangeRequests = new AtomicInteger();
+        var active = new AtomicInteger();
+        var peak = new AtomicInteger();
+        var gate = new AtomicReference<>(new CountDownLatch(64));
 
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 128);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/files/archive", exchange -> {
             String range = exchange.getRequestHeaders().getFirst("Range");
@@ -38,9 +41,19 @@ final class ToolboxTest {
                 int end = parts.length > 1 && !parts[1].isEmpty() ? Integer.parseInt(parts[1]) : payload.length - 1;
                 byte[] slice = Arrays.copyOfRange(payload, start, end + 1);
                 exchange.getResponseHeaders().set("Content-Range", "bytes " + start + "-" + end + "/" + payload.length);
-                exchange.sendResponseHeaders(206, slice.length);
-                try (var out = exchange.getResponseBody()) {
-                    out.write(slice);
+                boolean probe = range.equals("bytes=0-0");
+                if (!probe) {
+                    peak.accumulateAndGet(active.incrementAndGet(), Math::max);
+                    gate.get().countDown();
+                }
+                try (exchange) {
+                    if (!probe && !gate.get().await(5, TimeUnit.SECONDS)) return;
+                    exchange.sendResponseHeaders(206, slice.length);
+                    exchange.getResponseBody().write(slice);
+                } catch (InterruptedException cancelled) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    if (!probe) active.decrementAndGet();
                 }
             } else {
                 exchange.sendResponseHeaders(200, payload.length);
@@ -56,19 +69,52 @@ final class ToolboxTest {
             assertEquals("completed", first.get("status").getAsString());
             assertTrue(first.get("multiThread").getAsBoolean());
             assertEquals(64, first.get("configuredThreads").getAsInt());
-            assertTrue(first.get("peakThreads").getAsInt() >= 1);
+            assertEquals(64, first.get("peakThreads").getAsInt());
+            assertEquals(64, peak.get());
             assertEquals("demo-pack.zip", first.get("filename").getAsString());
             assertTrue(rangeRequests.get() >= 3, "Expected multiple range chunk requests");
             assertArrayEquals(payload, Files.readAllBytes(Path.of(first.get("savePath").getAsString())));
 
             // Second download to same directory should deduplicate instead of overwriting.
-            JsonObject second = runDownload(downloader, url, dir, 4);
+            gate.set(new CountDownLatch(7));
+            peak.set(0);
+            JsonObject second = runDownload(downloader, url, dir, 7);
             assertEquals("completed", second.get("status").getAsString());
+            assertEquals(7, peak.get());
+            assertEquals(7, second.get("peakThreads").getAsInt());
             assertEquals("demo-pack (1).zip", second.get("filename").getAsString());
             assertArrayEquals(payload, Files.readAllBytes(Path.of(second.get("savePath").getAsString())));
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    void restartsCleanlyWhenServerStopsServingRanges(@TempDir Path dir) throws Exception {
+        byte[] payload = new byte[96 * 1024 + 7];
+        new java.util.Random(3).nextBytes(payload);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/partial", exchange -> {
+            try (exchange) {
+                String range = exchange.getRequestHeaders().getFirst("Range");
+                if (range != null) {
+                    exchange.getResponseHeaders().set("Content-Range", "bytes 0-0/" + payload.length);
+                    exchange.sendResponseHeaders(206, 1);
+                    exchange.getResponseBody().write(payload[0]);
+                } else {
+                    exchange.sendResponseHeaders(200, payload.length);
+                    exchange.getResponseBody().write(payload);
+                }
+            }
+        });
+        server.start();
+        try (var downloader = new ToolboxDownloader()) {
+            var result = runDownload(downloader, "http://127.0.0.1:" + server.getAddress().getPort() + "/partial", dir, 4);
+            assertEquals("completed", result.get("status").getAsString());
+            assertFalse(result.get("multiThread").getAsBoolean());
+            assertEquals(payload.length, result.get("downloadedBytes").getAsInt());
+            assertArrayEquals(payload, Files.readAllBytes(Path.of(result.get("savePath").getAsString())));
+        } finally { server.stop(0); }
     }
 
     @Test

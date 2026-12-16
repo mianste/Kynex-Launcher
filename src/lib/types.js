@@ -105,6 +105,7 @@
  *   clientId: string,
  *   curseforgeKey: string,
  *   threads: number,
+ *   toolboxThreads?: number,
  *   downloadSource: "official" | "bmclapi",
  *   gameLanguage: "zh_cn" | "en_us" | "none",
  *   jvmArgs: string,

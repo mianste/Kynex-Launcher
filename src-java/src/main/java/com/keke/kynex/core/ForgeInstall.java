@@ -9,8 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,26 +36,21 @@ final class ForgeInstall {
     ForgeInstall(GameDownloads downloads) { this.downloads = downloads; }
 
     JsonArray versions(Path root, String game, String loader, boolean refresh) throws IOException {
+        return versions(root, game, loader, false, refresh);
+    }
+
+    JsonArray versions(Path root, String game, String loader, boolean mirror, boolean refresh) throws IOException {
         LaunchManifest.safeName(game);
         String source = loader.equals("forge") ? FORGE : NEO;
         Path cache = GameFiles.target(root, "cache/loader-catalogs/" + loader + "-maven.xml");
         String metadata = Files.isRegularFile(cache) && Files.size(cache) < GameDownloads.DOCUMENT_LIMIT
             ? Files.readString(cache) : "";
-        boolean fresh = !metadata.isEmpty()
-            && Files.getLastModifiedTime(cache).toInstant().plus(Duration.ofHours(1)).isAfter(Instant.now());
-        if (!refresh && !fresh) {
-            String built = bundled(loader);
-            if (!built.isEmpty()) {
-                metadata = built;
-                try { JsonFiles.atomicWrite(cache, metadata.getBytes(StandardCharsets.UTF_8)); }
-                catch (IOException ignored) { /* Parsing the bundled index is enough. */ }
-                fresh = true;
-            }
-        }
-        if (!fresh) {
+        if (!MAVEN_VERSION.matcher(metadata).find()) metadata = "";
+        if (metadata.isEmpty() && !refresh) metadata = bundled(loader);
+        if (refresh || metadata.isEmpty()) {
             try {
-                String fetched = downloads.textFile(source + "maven-metadata.xml", GameDownloads.DOCUMENT_LIMIT);
-                if (!MAVEN_VERSION.matcher(fetched).find()) throw new IOException("加载器安装目录无效");
+                String fetched = downloads.textFile(source + "maven-metadata.xml", mirror, GameDownloads.DOCUMENT_LIMIT,
+                    () -> false, xml -> MAVEN_VERSION.matcher(xml).find() && xml.contains("</metadata>"));
                 metadata = fetched;
                 JsonFiles.atomicWrite(cache, metadata.getBytes(StandardCharsets.UTF_8));
             } catch (IOException error) {
@@ -109,10 +102,36 @@ final class ForgeInstall {
         String filename = loader + "-" + coordinate + "-installer.jar";
         String url = (loader.equals("forge") ? FORGE : NEO) + coordinate + "/" + filename;
         Path installer = GameFiles.target(root, "cache/loader-installers/" + filename);
-        progress.update("下载加载器安装文件", 0, 1);
-        String hash = downloads.textFile(url + ".sha1", 1024).strip().split("\\s+", 2)[0];
-        if (!hash.matches(SHA1)) throw new IOException("加载器安装文件缺少有效的 SHA-1");
-        downloads.file(url, mirror, installer, hash, GameDownloads.FILE_LIMIT, progress::stopped);
+        check(progress::stopped);
+        long started = System.nanoTime();
+        long[] lastReport = {0L};
+        int threads = MinecraftInstaller.threadCount(settings);
+        downloads.downloadInstaller(url, mirror, installer, threads, progress::stopped, (bytes, total, active) -> {
+            long now = System.nanoTime();
+            if (bytes != 0 && bytes != total && now - lastReport[0] < 125_000_000L) return;
+            lastReport[0] = now;
+            double seconds = Math.max(0.001, (now - started) / 1e9);
+            double mib = bytes / (1024.0 * 1024.0);
+            String detail;
+            if (bytes == 0) {
+                detail = mirror ? "正在连接 BMCLAPI 和备用下载源" : "正在连接加载器下载源";
+            } else if (bytes == total) {
+                detail = "正在校验加载器安装文件";
+            } else if (total > 0) {
+                detail = String.format(java.util.Locale.ROOT, "%.1f / %.1f MiB · %.1f MiB/s",
+                    mib, total / (1024.0 * 1024.0), mib / seconds);
+            } else {
+                detail = String.format(java.util.Locale.ROOT, "%.1f MiB · %.1f MiB/s", mib, mib / seconds);
+            }
+            if (active > 0 && bytes != total) detail += " · " + active + " / " + threads + " 路";
+            if (total > 0) {
+                int totalKb = Math.max(1, (int) Math.min(Integer.MAX_VALUE, (total + 1023) / 1024));
+                int doneKb = Math.max(0, Math.min(totalKb, (int) (bytes / 1024)));
+                progress.update("下载加载器安装文件", doneKb, totalKb, detail);
+            } else {
+                progress.update("下载加载器安装文件", 0, 1, detail);
+            }
+        });
 
         try (var archive = new ZipFile(installer.toFile())) {
             JsonObject profile = json(archive, "install_profile.json");
@@ -172,7 +191,7 @@ final class ForgeInstall {
                 extract(archive, "maven/" + path, artifact(root, maven), "", progress);
             }
         }
-        for (var row : libraries.entrySet()) prepareLibrary(root, archive, row.getKey(), row.getValue(), mirror, progress);
+        prepareLibraries(root, archive, libraries, settings, mirror, progress);
         initialize(root, work, archive, object(profile.get("data")), variables, progress);
 
         var steps = array(profile.get("processors")).asList().stream().map(LaunchManifest::object)
@@ -211,18 +230,66 @@ final class ForgeInstall {
         progress.update("加载器客户端文件准备完成", steps.size(), steps.size());
     }
 
-    private void prepareLibrary(Path root, ZipFile archive, String coordinate, JsonObject row, boolean mirror,
-                                MinecraftInstaller.Progress progress) throws IOException {
-        var artifact = object(object(row.get("downloads")).get("artifact"));
-        String path = text(artifact, "path", LaunchManifest.coordinatePath(coordinate));
-        String hash = text(artifact, "sha1", "");
-        Path target = GameFiles.target(root, "libraries/" + path);
-        if (archive.getEntry("maven/" + path) != null) {
-            extract(archive, "maven/" + path, target, hash, progress);
-            return;
+    private record RemoteLibrary(String url, Path target, String hash) {}
+
+    private void prepareLibraries(Path root, ZipFile archive, Map<String, JsonObject> libraries,
+                                  JsonObject settings, boolean mirror, MinecraftInstaller.Progress progress)
+            throws IOException, InterruptedException {
+        var remote = new ArrayList<RemoteLibrary>();
+        for (var row : libraries.entrySet()) {
+            check(progress::stopped);
+            var artifact = object(object(row.getValue().get("downloads")).get("artifact"));
+            String path = text(artifact, "path", LaunchManifest.coordinatePath(row.getKey()));
+            String hash = text(artifact, "sha1", "");
+            Path target = GameFiles.target(root, "libraries/" + path);
+            if (archive.getEntry("maven/" + path) != null) {
+                extract(archive, "maven/" + path, target, hash, progress);
+                continue;
+            }
+            String url = text(artifact, "url", "");
+            if (!url.isEmpty()) remote.add(new RemoteLibrary(url, target, hash));
         }
-        String url = text(artifact, "url", "");
-        if (!url.isEmpty()) downloads.file(url, mirror, target, hash, GameDownloads.FILE_LIMIT, progress::stopped);
+        int total = remote.size();
+        if (total == 0) return;
+        int threads = MinecraftInstaller.threadCount(settings);
+        progress.update("准备加载器依赖库", 0, total, "共 " + total + " 个文件 · 上限 " + threads + " 路");
+        var pending = remote.iterator();
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var completed = new java.util.concurrent.ExecutorCompletionService<Void>(executor);
+            var active = new java.util.HashSet<java.util.concurrent.Future<Void>>();
+            int done = 0;
+            try {
+                while (done < total) {
+                    check(progress::stopped);
+                    while (active.size() < threads && pending.hasNext()) {
+                        RemoteLibrary entry = pending.next();
+                        active.add(completed.submit(() -> {
+                            try {
+                                downloads.file(entry.url(), mirror, entry.target(), entry.hash(),
+                                    GameDownloads.FILE_LIMIT, progress::stopped);
+                            } catch (IOException error) {
+                                check(progress::stopped);
+                                throw new NetworkFailure.Dependency(entry.target().getFileName().toString(), error);
+                            }
+                            return null;
+                        }));
+                    }
+                    var finished = completed.poll(100, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (finished == null) continue;
+                    active.remove(finished);
+                    finished.get();
+                    done++;
+                    progress.update("准备加载器依赖库", done, total,
+                        done + " / " + total + " 个文件 · " + active.stream().filter(task -> !task.isDone()).count()
+                            + " / " + threads + " 路");
+                }
+            } catch (java.util.concurrent.ExecutionException error) {
+                if (error.getCause() instanceof IOException io) throw io;
+                throw new IOException("无法下载加载器依赖库", error.getCause());
+            } finally {
+                for (var task : active) task.cancel(true);
+            }
+        }
     }
 
     private static void initialize(Path root, Path work, ZipFile archive, JsonObject data, Map<String, String> variables,

@@ -1,0 +1,455 @@
+/* Keep text default white independent of wallpaper, theme and scrolling. Preserve the
+   colours of the actual artwork, status dots and SVG icons. */
+@media (forced-colors: none) {
+  :root,
+  body,
+  .app,
+  .app :where(*:not(svg, svg *)) {
+    color: var(--fixed-ink, #fff) !important;
+  }
+  .app,
+  .app :where(*:not(svg, svg *)) {
+    text-shadow: var(--ink-shadow);
+  }
+  .app :is(input, textarea)::placeholder {
+    color: var(--fixed-ink, #fff) !important;
+    opacity: 0.85;
+  }
+}
+/* The row already prints the label. Keep the SDK's accessible association. */
+.app .switch {
+  display: inline-flex;
+  flex: none;
+  vertical-align: middle;
+}
+.app .switch label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:root .app .switch [role="switch"] {
+  position: relative;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  transition: none;
+  animation: none;
+  touch-action: none;
+}
+.app .switch canvas {
+  max-width: none;
+  pointer-events: none;
+}
+/* Keep the switch legible before the first frame or without WebGL2. */
+:root .app .switch [role="switch"]:not(:has(canvas[width])) {
+  background: var(--liquid-fill);
+}
+:root .app .switch [role="switch"][aria-checked="true"]:not(:has(canvas[width])) {
+  background: var(--accent);
+}
+.app .switch [role="switch"]:not(:has(canvas[width]))::before {
+  content: "";
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: 28px;
+  border-radius: inherit;
+  background: var(--white);
+}
+.app .switch [role="switch"][aria-checked="true"]::before {
+  left: auto;
+  right: 2px;
+}
+/* Keep the original host style until the first shared WebGL frame. */
+.app :is([data-glass-host], [data-glass-popup]) {
+  --glass-tint: var(--liquid-tint);
+  isolation: isolate;
+}
+:root[data-theme] .app [data-glass-host][data-glass-ready] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+/* The glass has its own tone. Keep these tokens local to the control. */
+:root[data-theme] .app :is([data-glass-host]:not(.tabs), [data-glass-popup]) {
+  --text: var(--liquid-ink);
+  --text2: var(--liquid-muted);
+  --text3: var(--liquid-muted);
+  --workspace-focus: var(--liquid-ink);
+  --control-hover: var(--liquid-hover);
+  --control-selected: var(--liquid-selected);
+  --control-selected-edge: var(--liquid-line);
+  color: var(--liquid-ink);
+  background: var(--liquid-fill);
+  text-shadow: var(--liquid-contrast);
+}
+:root[data-theme] .app :is(.search, .music-platform-search) input {
+  color: inherit;
+  text-shadow: inherit;
+  caret-color: currentColor;
+}
+:root[data-theme] .app :is(.search, .music-platform-search) input::placeholder {
+  color: var(--liquid-muted);
+  opacity: 1;
+}
+.app .tabs[data-glass-host] {
+  overflow: visible !important;
+  scrollbar-width: none !important;
+}
+.app .tabs[data-glass-host]::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.app .tabs[data-glass-host] > button {
+  position: relative;
+}
+:root[data-theme] .app .tabs[data-glass-host] > button.on {
+  background: transparent !important;
+  border-color: var(--liquid-line);
+  color: var(--liquid-ink);
+  text-shadow: var(--liquid-contrast);
+}
+.app .tabs [data-glass-highlight] {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--liquid-fill);
+  pointer-events: none;
+}
+.app .tab-rest-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.app .tabs[data-glass-moving] [data-glass-highlight] {
+  opacity: 0;
+}
+:root[data-theme] .app .tabs[data-glass-traveling] > button.on {
+  border-color: transparent;
+  color: var(--text);
+  text-shadow: none;
+}
+.theme-choices {
+  flex-wrap: wrap;
+}
+.app {
+  --lens-rim:
+    inset 0 1px 1px var(--control-glint), inset 0 -1px 1px var(--control-depth);
+  --lens-shadow: var(--lens-rim), 0 3px 9px var(--control-depth);
+  --lens-sheen: linear-gradient(
+    155deg,
+    var(--control-reflection),
+    transparent 34% 76%,
+    var(--control-reflection)
+  );
+  --lens-spring: cubic-bezier(0.2, 0.95, 0.32, 1.28);
+}
+:root
+  .app
+  :is(
+    .search,
+    .music-platform-search,
+    .choice-trigger,
+    .assistant-orb,
+    .home-launch-options,
+    .liquid-range-thumb
+  ) {
+  border: 1px solid var(--liquid-line);
+  box-shadow: var(--lens-shadow);
+}
+:root .app :is(.search, .music-platform-search) {
+  border-radius: 999px;
+  transition:
+    box-shadow 140ms,
+    border-color 140ms;
+}
+:root .app :is(.search, .music-platform-search) {
+  cursor: text;
+}
+:root .app :is(.search, .music-platform-search):focus-within {
+  box-shadow:
+    var(--lens-rim),
+    0 5px 14px var(--control-depth);
+  border-color: var(--control-glint);
+  animation: none;
+}
+:root .app .search > svg {
+  flex: none;
+  transition: scale 160ms var(--lens-spring);
+}
+:root .app .search:focus-within > svg {
+  scale: 1.1;
+  animation: none;
+}
+:root .app .search .search-clear {
+  display: grid;
+  flex: 0 0 18px;
+  place-items: center;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--control-depth);
+  box-shadow: var(--lens-rim);
+  color: var(--text);
+  cursor: pointer;
+  animation: lens-bud 155ms var(--lens-spring);
+}
+:root .app .search-clear:hover {
+  scale: 1.08;
+}
+/* GlassPopup chooses its dark optics from the nearest painted parent.
+   A barely tinted backing keeps the canvas transparent over the wallpaper. */
+.app :is(.choice-select, .home-account-area, .home-launch-area) {
+  background-color: color-mix(in srgb, var(--liquid-tint) 1%, transparent);
+  border-radius: 999px;
+}
+:root[data-theme] .app .choice-trigger {
+  border-radius: 999px;
+}
+:root[data-theme] .app :is(.choice-trigger, .home-launch-options, .home-account-trigger, .assistant-orb) {
+  transition: none;
+  backdrop-filter: none;
+  overflow: visible;
+  transform: none;
+}
+:root[data-theme] .app [data-glass-popup] {
+  border-radius: 22px;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+:root[data-theme] .app [data-glass-popup]:not([data-glass-off]) {
+  background: transparent;
+}
+.app [data-glass-popup][data-ending-style] {
+  pointer-events: none;
+}
+.app .glass-menu-scroll {
+  max-height: inherit;
+  overflow: hidden auto;
+  padding: 7px;
+  border-radius: inherit;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+:root .app [data-glass-popup] .glass-menu-scroll {
+  overflow-y: auto;
+}
+.app.page-home .glass-menu-scroll,
+.app .home-popover .glass-menu-scroll {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.app.page-home .glass-menu-scroll::-webkit-scrollbar,
+.app .home-popover .glass-menu-scroll::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+:root .app [data-glass-popup] :is(.choice-option, .home-menu-row, .home-account-summary) :is(b, small) {
+  text-shadow: var(--liquid-contrast);
+}
+:root .app .choice-popover .choice-group {
+  background: var(--liquid-tint);
+  opacity: 1;
+}
+:root .app .choice-popover .choice-selected-mark {
+  color: var(--liquid-ink);
+  animation: none;
+}
+:root .app .choice-option[data-active="true"],
+:root .app .home-popover .home-menu-row:is(:hover, :focus-visible) {
+  background: var(--liquid-hover);
+  border-color: var(--liquid-line);
+}
+:root .app .choice-option[aria-selected="true"] {
+  border-radius: 12px;
+  background: var(--liquid-selected);
+  border-color: var(--liquid-line);
+}
+:root .app .liquid-choice-input {
+  position: relative;
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  place-items: center;
+  vertical-align: middle;
+  border-radius: 5px;
+  background: var(--liquid-fill);
+}
+.app .liquid-choice-input[data-shape="radio"] {
+  border-radius: 50%;
+}
+.app .liquid-choice-input:has(input:disabled),
+.liquid-range:has(input:disabled) {
+  opacity: 0.56;
+}
+:root .app .liquid-choice-input:has(input:focus-visible),
+:root .app .liquid-range:has(input:focus-visible) .liquid-range-thumb {
+  box-shadow:
+    var(--lens-rim),
+    0 0 0 2px var(--text);
+}
+.app .liquid-choice-input > input,
+.app .liquid-range > input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  z-index: 2;
+}
+.app .liquid-range > input[type="range"],
+.app .liquid-choice-input:has(> canvas[width]) > input {
+  opacity: 0;
+}
+.app .liquid-choice-input > canvas {
+  max-width: none;
+}
+.app .liquid-choice-input > input {
+  cursor: pointer;
+}
+.resource-version-row .liquid-choice-input {
+  margin-top: 1px;
+}
+
+.app .liquid-range {
+  --range-position: 0;
+  --range-thumb: 26px;
+  display: block;
+  position: relative;
+  height: 26px;
+  min-width: 0;
+}
+.app .liquid-range-track {
+  position: absolute;
+  inset: 50% calc(var(--range-thumb) / 2) auto;
+  width: auto;
+  height: 7px;
+  translate: 0 -50%;
+  border-radius: 999px;
+}
+.app .liquid-range-track:not(.color-range) {
+  background: linear-gradient(
+    90deg,
+    var(--accent) calc(var(--range-position) * 100%),
+    color-mix(in srgb, var(--text) 20%, transparent) 0
+  );
+}
+:root .app .liquid-range-thumb {
+  position: absolute;
+  top: 50%;
+  left: calc(
+    var(--range-thumb) / 2 + (100% - var(--range-thumb)) * var(--range-position)
+  );
+  width: var(--range-thumb);
+  height: 16px;
+  translate: -50% -50%;
+  border-radius: 999px;
+  pointer-events: none;
+}
+.app .liquid-range,
+.app .liquid-range > input[type="range"] {
+  cursor: pointer;
+}
+.app .liquid-range > input[type="range"] {
+  appearance: none;
+}
+.app .liquid-range > input[type="range"]:disabled {
+  cursor: default;
+}
+.app .liquid-range > input[type="range"]::-moz-range-thumb {
+  cursor: inherit;
+}
+.app .liquid-range > input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  cursor: inherit;
+  width: var(--range-thumb);
+  height: 20px;
+}
+.glass-preview summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  cursor: pointer;
+  padding-block: 8px;
+  color: var(--workspace-focus);
+  font-size: 12px;
+}
+.glass-preview[open] summary svg {
+  rotate: 180deg;
+}
+.glass-preview-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--glass-demo-base);
+  border-radius: var(--r-lg);
+  padding-block: 32px;
+  overflow: clip;
+}
+.glass-preview-colours {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  mask-image: linear-gradient(90deg, transparent, var(--black) 10% 90%, transparent);
+  overflow: hidden;
+}
+.app .glass-preview-stage [data-glass-host] > span[aria-hidden] {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+@keyframes lens-bud {
+  from {
+    scale: 0.35;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root
+    .app
+    :is(
+      .search,
+      .search-clear,
+      .music-platform-search,
+      .liquid-range-thumb
+    ) {
+    animation: none !important;
+    transition: none !important;
+    scale: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .app .liquid-choice-input > input,
+  .app .liquid-range > input[type="range"] {
+    appearance: auto;
+    opacity: 1;
+  }
+  .app :is(.liquid-choice-input > canvas, .liquid-range-thumb, .liquid-range-track) {
+    visibility: hidden;
+  }
+}

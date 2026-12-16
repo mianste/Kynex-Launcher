@@ -73,7 +73,7 @@ public final class JavaDesktop {
     private final Map<String, DesktopInstallTask> tasks = new ConcurrentHashMap<>();
     private final Map<String, Long> modScans = new ConcurrentHashMap<>();
     private final java.util.concurrent.atomic.AtomicLong scanSequence = new java.util.concurrent.atomic.AtomicLong();
-    private volatile boolean mirror;
+    private volatile boolean mirror = true;
 
     JavaDesktop(Path dataRoot) throws IOException {
         this.dataRoot = Files.createDirectories(dataRoot).toRealPath();
@@ -93,13 +93,16 @@ public final class JavaDesktop {
             projects, exports, assistant, catalogNetwork, insights, packs);
         voice = new VoiceTranscription(this.dataRoot, vault);
         try {
-            mirror = "bmclapi".equals(text(object(JsonFiles.read(this.dataRoot.resolve("download-settings.json"))), "source", ""));
+            mirror = !"official".equals(text(object(JsonFiles.read(this.dataRoot.resolve("download-settings.json"))), "source", ""));
         } catch (IOException | JsonParseException ignored) {
-            // Use the official source until a preference is available.
+            // Match the default in the desktop settings until preferences are available.
         }
     }
 
     public static void main(String[] args) throws Exception {
+        java.security.Security.setProperty("networkaddress.cache.ttl", "5");
+        java.security.Security.setProperty("networkaddress.cache.negative.ttl", "1");
+        if (System.getProperty("java.net.useSystemProxies") == null) System.setProperty("java.net.useSystemProxies", "true");
         if (System.getProperty("http.maxConnections") == null) System.setProperty("http.maxConnections", "128");
         if (args.length == 0 || args.length == 2 && "--verify".equals(args[0])) {
             Path application = Path.of(JavaDesktop.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent();
@@ -149,6 +152,7 @@ public final class JavaDesktop {
              var packInspections = Executors.newFixedThreadPool(2);
              var iconRequests = Executors.newFixedThreadPool(8); var serviceRequests = Executors.newVirtualThreadPerTaskExecutor();
              var backgroundScans = Executors.newFixedThreadPool(2);
+             var fileOps = Executors.newFixedThreadPool(4);
              var installs = Executors.newSingleThreadExecutor();
              var storage = new DesktopStorage(dataRoot, legacy, 250)) {
             var shell = new Shell(display, SWT.NO_TRIM);
@@ -311,6 +315,7 @@ public final class JavaDesktop {
                         installs.execute(() -> {
                             String result = response(request, () -> {
                                 try {
+                                    task.attachThread();
                                     GameDownloads.check(task::stopped);
                                     Path root = directories.resolveSelected(text(install, "directoryId", null));
                                     JsonObject value = switch (action) {
@@ -340,10 +345,12 @@ public final class JavaDesktop {
                                     task.finish("", errorMessage(error));
                                     throw error;
                                 } finally {
+                                    task.detachThread();
+                                    Thread.interrupted();
                                     tasks.remove(task.id());
                                 }
                             });
-                            display.asyncExec(() -> send(browser, frontend, result));
+                            if (!display.isDisposed()) display.asyncExec(() -> send(browser, frontend, result));
                         });
                     } else if ("dispatch".equals(command) && action.startsWith("agent_")) {
                         JsonObject operation = object(payload.get("payload"));
@@ -365,7 +372,8 @@ public final class JavaDesktop {
                             case "project_versions" -> versionRequests;
                             case "resource_requirements" -> dependencyRequests;
                             case "inspect_pack" -> packInspections;
-                            case "manifest", "loaders", "news", "mirror_benchmark",
+                            case "manifest", "loaders" -> serviceRequests;
+                            case "news", "ping", "mirror_benchmark",
                                 "microsoft_start", "microsoft_poll", "auth_server", "external_login", "sync_appearance", "skin_import",
                                 "pixelmap_schematics", "schematic_preview", "schematic_catalog_preview",
                                 "schematic_appearance", "java", "check_update", "hotfix_check", "hotfix_install", "check_mod_updates" ->
@@ -373,8 +381,9 @@ public final class JavaDesktop {
                             case "icon", "wallpaper_engine_scan", "warm_loader_catalogs", "skin_texture", "resource_artwork", "map_world_covers",
                                 "hydrate_pack_icons" -> iconRequests;
                             case "delete_resources", "import_resource", "import_resource_paths", "toggle_resource", "resource_move",
-                                "delete_instance", "ensure_loader_components" -> installs;
-                            case "ai_assistant", "ai_diagnose", "ai_test_connection", "ai_cancel", "voice_transcribe",
+                                "delete_instance", "list_instances", "game_directories", "list_accounts" -> fileOps;
+                            case "ensure_loader_components" -> installs;
+                            case "cancel", "ai_assistant", "ai_diagnose", "ai_test_connection", "ai_cancel", "voice_transcribe",
                                 "optifine_versions", "optifine_index",
                                 "toolbox_download_defaults", "toolbox_download_list", "toolbox_download_cancel",
                                 "toolbox_download_remove", "toolbox_download_open_folder",
@@ -394,7 +403,9 @@ public final class JavaDesktop {
             if (!verify) {
                 serviceRequests.execute(() -> {
                     try {
+                        Thread.sleep(2500);
                         Path root = directories.resolveSelected(null).toRealPath();
+                        purgePendingDeletes(root);
                         loaders.warm(root, mirror);
                     } catch (Exception ignored) {
                         // Startup catalog warm is best-effort; install modal can retry on demand.
@@ -553,8 +564,11 @@ public final class JavaDesktop {
                 mirror = source.equals("bmclapi");
                 yield settings;
             }
-            case "manifest" -> catalog.versions(directories.resolveSelected(text(payload, "directoryId", null)).toRealPath(),
-                mirror, LaunchManifest.is(payload.get("force"), true), () -> false);
+            case "manifest" -> {
+                Path root = directories.resolveSelected(text(payload, "directoryId", null)).toRealPath();
+                if (LaunchManifest.is(payload.get("ifStale"), true)) yield catalog.refreshIfStale(root, mirror);
+                yield catalog.versions(root, mirror, LaunchManifest.is(payload.get("force"), true), () -> false);
+            }
             case "loaders" -> loaders.versions(directories.resolveSelected(text(payload, "directoryId", null)).toRealPath(),
                 required(payload, "game"), required(payload, "loader"), mirror, LaunchManifest.is(payload.get("force"), true));
             case "warm_loader_catalogs" -> loaders.warm(selectedRoot(payload), mirror);
@@ -692,7 +706,11 @@ public final class JavaDesktop {
     }
 
     private JsonArray instances(Path root) throws IOException {
-        ExternalInstances.discover(root, dataRoot);
+        try {
+            ExternalInstances.discover(root, dataRoot);
+        } catch (IOException ignored) {
+            // An unreadable external versions folder must not hide installed launcher instances.
+        }
         var hidden = ExternalInstances.hidden(root);
         var result = new JsonArray();
         Path directory = root.resolve("instances");
@@ -724,18 +742,52 @@ public final class JavaDesktop {
             ExternalInstances.hide(root, info);
         } else {
             Path resolved = instance.toRealPath();
+            if (Files.isSymbolicLink(instance) || !instance.equals(resolved)) {
+                throw new IOException("删除目标指向其他位置，已取消删除");
+            }
             if (LaunchWorkspace.running(resolved)) {
                 throw new IOException("该版本正在运行，请先退出游戏后再删除。");
             }
+            Path trashRoot = GameFiles.target(root, "cache/deleting/.keep").getParent();
+            Path trash = trashRoot.resolve(resolved.getFileName() + "-" + java.util.UUID.randomUUID());
             try {
-                GameFiles.deletePermanently(resolved);
-            } catch (IOException failure) {
-                throw new IOException("无法永久删除该实例，请退出游戏并关闭占用该目录的程序后重试。", failure);
+                Files.move(resolved, trash, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException moveFailed) {
+                try {
+                    GameFiles.deletePermanently(resolved);
+                    trash = null;
+                } catch (IOException failure) {
+                    failure.addSuppressed(moveFailed);
+                    throw new IOException("无法永久删除该实例，请退出游戏并关闭占用该目录的程序后重试。", failure);
+                }
+            }
+            if (trash != null) {
+                Path toPurge = trash;
+                Thread.ofVirtual().name("kynex-purge-instance").start(() -> {
+                    try {
+                        GameFiles.deletePermanently(toPurge);
+                    } catch (IOException ignored) {
+                        // Leftover staging folders are retried on the next launcher startup.
+                    }
+                });
             }
         }
         var result = new JsonObject();
         result.addProperty("name", text(info, "name", required(payload, "id")));
         return result;
+    }
+
+    private static void purgePendingDeletes(Path root) {
+        Path trashRoot = root.resolve("cache/deleting");
+        if (!Files.isDirectory(trashRoot, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
+        try (var entries = Files.list(trashRoot)) {
+            for (Path entry : entries.toList()) {
+                try { GameFiles.deletePermanently(entry); }
+                catch (IOException ignored) { /* Locked leftovers will be retried later. */ }
+            }
+        } catch (IOException ignored) {
+            // Best-effort cleanup of previous deleted instances.
+        }
     }
 
     private JsonObject ensureComponents(Path root, JsonObject payload) throws IOException, InterruptedException {
@@ -808,6 +860,7 @@ public final class JavaDesktop {
     private void gameExited(Path root, String instance, Path log, Path game, java.time.Instant started, int status,
                             java.util.function.Consumer<JsonObject> event) {
         var details = new StringBuilder();
+        // latest.log can belong to another launch sharing this game directory.
         for (Path file : java.util.List.of(log)) {
             try {
                 if (Files.isRegularFile(file) && file.equals(file.toRealPath()) && !Files.getLastModifiedTime(file).toInstant().isBefore(started))

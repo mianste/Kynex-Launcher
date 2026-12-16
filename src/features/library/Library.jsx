@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Box,
+  Globe,
   Plus,
   Settings,
   ArrowLeft,
@@ -27,8 +28,6 @@ import {
   ImagePlus,
   PackageOpen,
   CheckSquare,
-  CircleMinus,
-  CircleCheck,
   ChevronDown,
   Eye,
   Sun,
@@ -104,6 +103,9 @@ export function Library({ importPack }) {
   const [type, T] = useState("全部");
   const hoveredInstance = useRef();
   useEffect(() => () => window.clearTimeout(hoveredInstance.current), []);
+  useEffect(() => {
+    if (desktop) void useStore.getState().refresh().catch(() => {});
+  }, []);
   const warmHoveredInstance = (id) => {
     window.clearTimeout(hoveredInstance.current);
     hoveredInstance.current = window.setTimeout(
@@ -175,8 +177,12 @@ export function Library({ importPack }) {
           <SearchInput
             value={q}
             onChange={Q}
-            placeholder="搜索版本、存档"
+            placeholder="搜索版本、服务器、存档"
           />
+          <Button onClick={() => s.show("server")}>
+            <Globe size={15} />
+            进服
+          </Button>
           <Button primary onClick={() => s.setPage("discover")}>
             <Plus size={16} />
             新建
@@ -184,7 +190,7 @@ export function Library({ importPack }) {
         </div>
       </div>
       <div className="chips" data-guide="library-categories">
-        {["全部", "实例", "存档"].map((t) => (
+        {["全部", "实例", "服务器", "存档"].map((t) => (
           <Chip key={t} active={t === type} onClick={() => T(t)}>
             {t}
           </Chip>
@@ -258,6 +264,34 @@ export function Library({ importPack }) {
             </details>
           ))}
         </div>
+      ) : type === "服务器" && s.servers.length ? (
+        <div className="library-grid">
+          {s.servers
+            .filter((server) =>
+              (server.motd + server.address)
+                .toLowerCase()
+                .includes(q.toLowerCase()),
+            )
+            .map((server) => (
+              <Card key={server.address} className="server-library-card">
+                <Globe size={26} />
+                <h3>{server.motd || server.address}</h3>
+                <p className="mono">{server.address}</p>
+                <div className="spread">
+                  <Badge>
+                    {server.online}/{server.max}
+                  </Badge>
+                  <small>最近检测 {server.latency} ms</small>
+                </div>
+                <Button
+                  primary
+                  onClick={() => s.show("server", server.address)}
+                >
+                  解析并连接
+                </Button>
+              </Card>
+            ))}
+        </div>
       ) : type === "存档" && worlds.length ? (
         <div className="library-grid">
           {worlds
@@ -269,6 +303,15 @@ export function Library({ importPack }) {
                 <p>
                   {w.instance} · {w.version}
                 </p>
+                <Button
+                  primary
+                  onClick={() => {
+                    useStore.setState({ selected: w.id });
+                    void launch({ world: w.name });
+                  }}
+                >
+                  载入世界
+                </Button>
               </Card>
             ))}
         </div>
@@ -276,16 +319,20 @@ export function Library({ importPack }) {
         <Empty
           title="还没有匹配的内容"
           detail={
-            type === "存档"
+            type === "服务器"
+              ? "输入服务器地址，Kynex 会解析 SRV 并连接所选实例。"
+              : type === "存档"
                 ? "进入实例详情的「存档」标签查看本机世界。"
                 : "安装版本后，它会出现在你的游戏库中。基岩版、地下城与传奇在「启动」页自动检测并启动。"
           }
         >
           <Button
             primary
-            onClick={() => s.setPage("discover")}
+            onClick={() =>
+              type === "服务器" ? s.show("server") : s.setPage("discover")
+            }
           >
-            浏览版本
+            {type === "服务器" ? "添加服务器" : "浏览版本"}
           </Button>
         </Empty>
       )}
@@ -873,22 +920,13 @@ export function InstanceDetail() {
                         <Eye size={16} /> 预览
                       </Button>
                     )}
-
-                    {!schematic && tab !== "存档" && (managed ? (
+                    {!schematic &&
+                      (tab === "存档" ? (
                         <Button
-                          className="resource-enable-button"
-                          role="switch"
-                          aria-checked={r.enabled}
-                          aria-label={`${r.name} 启用`}
-                          title={r.enabled ? "停用" : "启用"}
-                          disabled={resourceBusy || updates?.applying}
-                          onClick={() => guarded(() => toggle(r))}
+                          primary
+                          onClick={() => void launch({ world: r.name })}
                         >
-                          {r.enabled ? (
-                            <CircleMinus size={16} />
-                          ) : (
-                            <CircleCheck size={16} />
-                          )}
+                          载入世界
                         </Button>
                       ) : (
                         <Switch
@@ -1044,6 +1082,7 @@ export function InstanceDetail() {
           ...(vanilla ? [] : ["光影"]),
           "数据包",
           ...(vanilla ? [] : ["投影"]),
+          "服务器",
           "设置",
         ]}
         value={tab}
@@ -1072,7 +1111,7 @@ export function InstanceDetail() {
             <p>每个实例都有自己的模组、配置与世界。</p>
             <div className="stack">
               <Button onClick={() => s.show("export", i.id)}>导出整合包</Button>
-              <Button onClick={() => T("存档")}>管理存档</Button>
+              <Button onClick={() => T("存档")}>一键读档</Button>
               <Button
                 onClick={() =>
                   window.dispatchEvent(new Event("kynex-open-assistant"))
@@ -1080,6 +1119,7 @@ export function InstanceDetail() {
               >
                 AI 助手 / 日志分析
               </Button>
+              <Button onClick={() => s.show("server")}>连接服务器</Button>
             </div>
           </Card>
         </div>
@@ -1096,6 +1136,17 @@ export function InstanceDetail() {
             </Button>
           </div>
         </Card>
+      ) : tab === "服务器" ? (
+        <div key={tab} className="kxl-tab-stage">
+          <Empty
+            title="连接你的服务器"
+            detail="支持域名、IPv4、IPv6 与 SRV 解析。"
+          >
+            <Button primary onClick={() => s.show("server")}>
+              输入服务器地址
+            </Button>
+          </Empty>
+        </div>
       ) : (
         <div
           key={tab}
