@@ -120,7 +120,7 @@ final class ResourceTransferTest {
     }
 
     @Test void parallelPermanentDeleteRemovesManyFilesCleanly(@org.junit.jupiter.api.io.TempDir java.nio.file.Path temp) throws Exception {
-        var target = java.nio.file.Files.createDirectory(temp.resolve("instance-many"));
+        var target = java.nio.file.Files.createDirectory(temp.toRealPath().resolve("instance-many"));
         var sub = java.nio.file.Files.createDirectories(target.resolve("saves/world/region"));
         for (int i = 0; i < 64; i++) {
             java.nio.file.Files.writeString(sub.resolve("r." + i + ".mca"), "chunk-" + i);

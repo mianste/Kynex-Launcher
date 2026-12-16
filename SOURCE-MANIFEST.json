@@ -421,7 +421,7 @@
     "src-java/src/test/java/com/keke/kynex/core/PackExportTest.java": "435f0f3c66d3ec0818fe8e59140c960d2296e7676e29504c3e0c6de16409e287",
     "src-java/src/test/java/com/keke/kynex/core/ReleaseSignatureTest.java": "20297d4919fbbf673d8530d32d780c15f0f277747f329799e759e257c90c7d5a",
     "src-java/src/test/java/com/keke/kynex/core/ResourceMigrationTest.java": "1bd81cbf392f14144511422b115f90da1f7568420101f43d9f0d4aff9d7a7849",
-    "src-java/src/test/java/com/keke/kynex/core/ResourceTransferTest.java": "536a0810d2740ba228c86faf28faa224a1639d748c34c5ea72ae05e4cd453d37",
+    "src-java/src/test/java/com/keke/kynex/core/ResourceTransferTest.java": "effd07da8b7d6ab188ddc06686d14d9a9a39f8c86036129cae97fdf64182e1bd",
     "src-java/src/test/java/com/keke/kynex/core/SchematicMigrationTest.java": "bea56f5f1b4887b2823ff87caaaadea714f04ed0d60ca55751edbe29be100a1c",
     "src-java/src/test/java/com/keke/kynex/core/ToolboxTest.java": "bb36c38cfa75f995e83d581d2e0e61bd031e3a4242d7986c4d9fef3ffa4a7d52",
     "src-java/src/test/java/com/keke/kynex/core/UpdateRaceTest.java": "825925d7325843cde188c01822b1ef428163f20af0c61dd8afd68635c39fe810",
