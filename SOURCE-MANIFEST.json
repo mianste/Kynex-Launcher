@@ -3,7 +3,7 @@
   "edition": "stable-public-source",
   "files": {
     ".gitattributes": "6b190e875e9c3deed1f960e371ae5c49b2ad5cf1d47e713f457e5b4d2120d387",
-    ".github/workflows/sign-release.yml": "a186251c994deaf323d5b7159fa216a5a13b759a2512bfbe0746c1f8088a5353",
+    ".github/workflows/sign-release.yml": "fdb6910e2dc2113cb4bc241b1e8b60c7db0b2353cca7896af02d3921e53a93e5",
     ".github/workflows/windows.yml": "5da36b7c0d83998caf188fbbe0de44dab8a8ab6aa027cdc139e969b5ba338158",
     ".gitignore": "88ed5c25d5f3c61838a0f8c7b920c8f731214324efe442b1b040a76989b90c3e",
     "AGENTS.md": "1ea81a6d66607ef3ebaeb353325efcd6c0ac6cab35dbb303dfc2de7865ff2b38",
