@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   Bot,
   X,
@@ -29,7 +30,7 @@ import {
 import { ResourceVersionPicker } from "../download/ModManagement";
 import "./assistant.css";
 import { openAiSettings } from "../../lib/settingsNavigation";
-import { FormattedAnswer } from "./FormattedAnswer";
+import { FormattedAnswer as Answer } from "./FormattedAnswer";
 import { useGuideSection } from "../../lib/guideNavigation";
 import { RepairSuggestions } from "./RepairSuggestions";
 import { useAssistantOcclusion } from "./useAssistantOcclusion";
@@ -58,10 +59,19 @@ import {
   VoiceInput,
 } from "./AssistantMedia";
 import { useInsights, InsightPanel } from "./AgentInsights";
+const FormattedAnswer = memo(Answer);
+const RECENT_MESSAGES = 8;
 export const openAssistant = () =>
   window.dispatchEvent(new Event("kynex-open-assistant"));
 export function Assistant({ ready }) {
-  const s = useStore();
+  const s = useStore(useShallow((state) => ({
+    directoryId: state.directoryId,
+    directories: state.directories,
+    selected: state.selected,
+    instances: state.instances,
+    settings: state.settings,
+    notify: state.notify,
+  })));
   const d = useDiagnosis();
   const [open, O] = useState(false);
   const [logBusy, LogBusy] = useState(false);
@@ -111,6 +121,26 @@ export function Assistant({ ready }) {
   const [initialHistory] = useState(loadSessions);
   const [session, Session] = useState(() => initialHistory[0] || newSession());
   const [messages, SetMessages] = useState(session.messages);
+  const [visibleCount, showCount] = useState(RECENT_MESSAGES);
+  const firstVisible = Math.max(0, messages.length - visibleCount);
+  const prependAnchor = useRef(null);
+  function showEarlier() {
+    const body = scroll.current;
+    if (!body || !firstVisible || prependAnchor.current) return;
+    follow.current = false;
+    prependAnchor.current = { body, bottom: body.scrollHeight - body.scrollTop };
+    showCount((count) => count + 16);
+  }
+  useLayoutEffect(() => {
+    const anchor = prependAnchor.current;
+    if (anchor && anchor.body === scroll.current) {
+      anchor.body.scrollTop = anchor.body.scrollHeight - anchor.bottom;
+    }
+    prependAnchor.current = null;
+  }, [visibleCount]);
+  useEffect(() => {
+    if (!open) showCount(RECENT_MESSAGES);
+  }, [open]);
   function M(value) {
     SetMessages((previous) =>
       (typeof value === "function" ? value(previous) : value).slice(-200),
@@ -245,6 +275,7 @@ export function Assistant({ ready }) {
   }
   function switchSession(next) {
     if (busy || logBusy) return;
+    showCount(RECENT_MESSAGES);
     Session(next);
     M(next.messages);
     LogSnapshot("");
@@ -417,10 +448,6 @@ export function Assistant({ ready }) {
   useLayoutEffect(() => {
     if (!open) return;
     follow.current = true;
-    pinToBottom();
-    const frame = requestAnimationFrame(() => {
-      if (follow.current) pinToBottom();
-    });
     const body = scroll.current;
     let observer;
     if (body && typeof ResizeObserver !== "undefined") {
@@ -432,7 +459,6 @@ export function Assistant({ ready }) {
       if (list) observer.observe(list);
     }
     return () => {
-      cancelAnimationFrame(frame);
       observer?.disconnect();
     };
   }, [open, session.id]);
@@ -450,7 +476,7 @@ export function Assistant({ ready }) {
     } else if (follow.current) {
       pinToBottom();
     }
-  }, [messages, busy, open, historyOpen, d.event?.status, logSnapshot]);
+  }, [messages, busy, open, historyOpen, d.event?.status, logSnapshot, session.id]);
   useEffect(() => {
     ++serial.current;
     R([]);
@@ -675,10 +701,13 @@ export function Assistant({ ready }) {
       I(false);
     }
   }
-  const conversation = (
+  const conversation = open && (
     <>
+      {firstVisible > 0 && (
+        <Button onClick={showEarlier}>查看更早的消息</Button>
+      )}
       {messages.map((m, n) =>
-        m.status === "streaming" && !m.content ? null : (
+        n < firstVisible || (m.status === "streaming" && !m.content) ? null : (
           <article className={`assistant-message ${m.role}`} key={n}>
             <header className="assistant-message-head">
               <span>
@@ -776,7 +805,7 @@ export function Assistant({ ready }) {
         title="Kynex AI 助手"
         onClick={() => O(!open)}
       >
-        <ControlGlass moving pull pulse={open} pulseHold={0.12} />
+        <ControlGlass moving pull />
         <Bot size={29} />
         {(d.unread || insights.unread) && (
           <span
@@ -834,6 +863,8 @@ export function Assistant({ ready }) {
                 height: node.scrollHeight,
                 client: node.clientHeight,
               };
+              if (node.scrollTop < 64 && node.scrollTop < prev.top && !layoutShifted)
+                showEarlier();
             }}
           >
             <InsightPanel {...insights} />

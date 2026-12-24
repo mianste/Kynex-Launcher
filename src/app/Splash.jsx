@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from "react";
-import icon from "../assets/kxl-icon.png";
+import icon from "../assets/kxl-256.png";
 
 export const KxlMark = memo(function KxlMark({ animated = false, playing = true }) {
   if (!animated) {
@@ -70,64 +70,31 @@ export const KxlMark = memo(function KxlMark({ animated = false, playing = true 
 });
 
 export const Splash = memo(function Splash({ ready, finish }) {
-  const [armed, setArmed] = useState(false);
-  const [elapsed, E] = useState(false);
-  const [exit, X] = useState(false);
+  const [elapsed, setElapsed] = useState(false);
+  const [exit, setExit] = useState(false);
   useEffect(() => {
-    let active = true;
-    let raf1 = 0;
-    let raf2 = 0;
-    let fired = false;
-    const arm = () => {
-      if (!active || fired) return;
-      fired = true;
-      raf1 = requestAnimationFrame(() => {
-        raf2 = requestAnimationFrame(() => {
-          if (active) setArmed(true);
-        });
-      });
-    };
-    const img = new Image();
-    img.src = icon;
-    const safety = window.setTimeout(arm, 180);
-    img
-      .decode()
-      .catch(() => {})
-      .finally(() => {
-        window.clearTimeout(safety);
-        arm();
-      });
-    return () => {
-      active = false;
-      window.clearTimeout(safety);
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-    };
+    // Also finish when animations are disabled or interrupted by the host.
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = setTimeout(() => setElapsed(true), reduced ? 0 : 1100);
+    return () => clearTimeout(timer);
   }, []);
   useEffect(() => {
-    if (!armed) return;
-    const t = setTimeout(() => E(true), 1620);
-    return () => clearTimeout(t);
-  }, [armed]);
-  useEffect(() => {
-    if (
-      ready &&
-      elapsed &&
-      !new URLSearchParams(location.search).has("holdSplash")
-    ) {
-      X(true);
-      const t = setTimeout(finish, 260);
-      return () => clearTimeout(t);
-    }
+    if (!ready || !elapsed || new URLSearchParams(location.search).has("holdSplash")) return;
+    setExit(true);
+    const timer = setTimeout(finish, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 160);
+    return () => clearTimeout(timer);
   }, [ready, elapsed, finish]);
   return (
     <div
-      className={`splash ${armed ? "armed" : ""} ${exit ? "exit" : ""}`}
+      className={`splash armed${exit ? " exit" : ""}`}
+      onAnimationEnd={(event) => {
+        if (event.animationName === "prism-shine") setElapsed(true);
+      }}
       role="status"
       aria-label="KXL 启动动画"
     >
       <div className="splash-center">
-        <KxlMark animated playing={armed} />
+        <KxlMark animated />
       </div>
     </div>
   );

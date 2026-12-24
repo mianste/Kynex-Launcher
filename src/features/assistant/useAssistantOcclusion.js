@@ -9,6 +9,7 @@ export function useAssistantOcclusion(panel, open) {
     let frame = 0;
     const resize = new ResizeObserver(() => schedule());
     const clear = (element) => {
+      if (!element.dataset.assistantObscured) return;
       delete element.dataset.assistantObscured;
       element.style.removeProperty("--assistant-cutout");
     };
@@ -17,6 +18,9 @@ export function useAssistantOcclusion(panel, open) {
       const surface = panel.current;
       if (!surface) return;
       const box = surface.getBoundingClientRect();
+      const radius =
+        (parseFloat(getComputedStyle(surface).borderTopLeftRadius) || 20) + 1;
+      const pending = new Map();
       const layers = document.querySelectorAll(
         ".app > .nav,.app > .top-navigation > .nav,.app > .page-content,.app > .music-shell,.app > .taskbar",
       );
@@ -24,7 +28,7 @@ export function useAssistantOcclusion(panel, open) {
       for (const old of touched)
         if (!present.has(old)) {
           resize.unobserve(old);
-          clear(old);
+          pending.set(old, null);
           touched.delete(old);
         }
       for (const layer of layers) {
@@ -41,7 +45,7 @@ export function useAssistantOcclusion(panel, open) {
           box.bottom <= r.top ||
           box.top >= r.bottom
         ) {
-          clear(layer);
+          pending.set(layer, null);
           continue;
         }
         const scaleX = layer.offsetWidth / r.width;
@@ -50,8 +54,6 @@ export function useAssistantOcclusion(panel, open) {
         const top = (box.top - r.top - 1) * scaleY;
         const right = (box.right - r.left + 1) * scaleX;
         const bottom = (box.bottom - r.top + 1) * scaleY;
-        const radius =
-          (parseFloat(getComputedStyle(surface).borderTopLeftRadius) || 20) + 1;
         const rx = radius * scaleX;
         const ry = radius * scaleY;
         // Leave the layer's own edge and shadow intact outside the cutout
@@ -60,14 +62,21 @@ export function useAssistantOcclusion(panel, open) {
         const maxX = layer.offsetWidth + pad;
         const maxY = layer.offsetHeight + pad;
         const path = `M${-pad} ${-pad}H${maxX}V${maxY}H${-pad}Z M${left + rx} ${top}H${right - rx}Q${right} ${top} ${right} ${top + ry}V${bottom - ry}Q${right} ${bottom} ${right - rx} ${bottom}H${left + rx}Q${left} ${bottom} ${left} ${bottom - ry}V${top + ry}Q${left} ${top} ${left + rx} ${top}Z`;
-        layer.style.setProperty(
-          "--assistant-cutout",
-          `path(evenodd, "${path}")`,
-        );
+        pending.set(layer, `path(evenodd, "${path}")`);
+      }
+      // Avoid invalidating the underlying page between geometry reads.
+      for (const [layer, cutout] of pending) {
+        if (!cutout) {
+          clear(layer);
+          continue;
+        }
+        if (layer.style.getPropertyValue("--assistant-cutout") === cutout) continue;
+        layer.style.setProperty("--assistant-cutout", cutout);
         layer.dataset.assistantObscured = "true";
       }
     }
-    function schedule() {
+    function schedule(event) {
+      if (event?.target instanceof Node && panel.current?.contains(event.target)) return;
       if (!frame) frame = requestAnimationFrame(update);
     }
     resize.observe(panel.current);

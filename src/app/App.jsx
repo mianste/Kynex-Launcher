@@ -1,3 +1,18 @@
+import "../styles.css";
+import "../features/library/instanceList.css";
+import "../motion.css";
+import "../features/skin/wardrobe.css";
+import "../acrylic.css";
+import "../appearance.css";
+import "../interaction-motion.css";
+import "../window-corners.css";
+import "../workspace.css";
+import "../motion-ui.css";
+import "../holidays.css";
+import "../extra-motion.css";
+import "../focus-feedback.css";
+import "../appearance-transition.css";
+import "../liquid-controls.css";
 import { DownloadTasks } from "../features/download/DownloadTasks";
 import { DownloadCompletions } from "../features/download/DownloadCompletions";
 import { progressBuffer } from "../lib/progressBuffer";
@@ -15,7 +30,7 @@ import {
 } from "../lib/holidays";
 import { holidayWallpaperUrl } from "../lib/holidayAssets";
 import { GlassSceneVisible, MovingWallpaper } from "../components/ui/LiquidGlass";
-import { getGlassEngine } from "../components/liquid-glass/engine";
+import { getGlassEngine, prepareGlassEngine } from "../components/liquid-glass/engine";
 import { HolidayAtmosphere } from "../components/HolidayAtmosphere";
 import { HolidayIslandDecor } from "../components/HolidayIslandDecor";
 import { Wallpaper } from "../components/Wallpaper";
@@ -26,7 +41,6 @@ import { HotfixStartup } from "../features/updates/Hotfix";
 import {
   lazy,
   Suspense,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useState,
@@ -70,13 +84,17 @@ const Skin = lazy(() =>
   import("../features/skin/Skin").then((module) => ({ default: module.Skin })),
 );
 import { useDiagnosis, DiagnosisPopup } from "../features/diagnose/AiDiagnosis";
-import { Assistant } from "../features/assistant/Assistant";
+const Assistant = lazy(() =>
+  import("../features/assistant/Assistant").then((module) => ({
+    default: module.Assistant,
+  })),
+);
 import {
   AgentPanel,
   useWorkshopEvents,
 } from "../features/assistant/AgentPanel";
 import { Modals } from "./Modals";
-import { Splash, KxlMark } from "./Splash";
+import { KxlMark } from "./Splash";
 import {
   Button,
   Toast,
@@ -89,7 +107,6 @@ import {
   Tabs,
   Skeleton,
 } from "../components/ui";
-import brandIcon from "../assets/kxl-icon.png";
 import { MotionPage } from "../components/ui/Motion";
 import { useSelectionMotion } from "../lib/useSelectionMotion";
 const Library = lazy(() =>
@@ -221,7 +238,7 @@ function AppCompletions() {
   );
 }
 
-export function App() {
+export function App({ splash, ready, setReady }) {
   const s = useStore(
     useShallow((state) => ({
       page: state.page,
@@ -236,10 +253,6 @@ export function App() {
     })),
   );
   useWorkshopEvents();
-  const [ready, R] = useState(false);
-  const [splash, S] = useState(
-    !new URLSearchParams(location.search).has("nosplash"),
-  );
   useEffect(() => {
     if (!ready || splash || !desktop || !["library", "instance"].includes(s.page)) return;
     const id = s.selected || s.firstInstanceId;
@@ -269,6 +282,14 @@ export function App() {
   const depth = useRef(0);
   const appRoot = useRef(null);
   const [displayedWallpaper, setDisplayedWallpaper] = useState(null);
+  const [glassReady, setGlassReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    prepareGlassEngine().then(() => {
+      if (active) setGlassReady(true);
+    });
+    return () => { active = false; };
+  }, []);
   useMotionFeedback(appRoot);
   const [todayTick, setTodayTick] = useState(() => Date.now());
   useEffect(() => {
@@ -387,7 +408,6 @@ export function App() {
     s.setPage(page);
   }
   // 原生滚轮：自定义惯性在拖滚动条到底时会继续缓动，表现为“还在慢慢下滑”。
-  const finish = useCallback(() => S(false), []);
   useEffect(() => {
     if (desktop) {
       localStorage.removeItem("kynex-window-state-v1");
@@ -608,15 +628,9 @@ export function App() {
       );
       useStore.setState({ tasks, task: active.at(-1) || null });
     });
-    const image = new Image();
-    image.src = brandIcon;
-    Promise.all([
-      image.decode().catch(() => {}),
-      desktop
-        ? s.refresh().catch((e) => s.notify(String(e)))
-        : Promise.resolve(),
-    ]).finally(() => {
-      if (live) R(true);
+    const refresh = desktop ? s.refresh().catch((e) => s.notify(String(e))) : Promise.resolve();
+    refresh.finally(() => {
+      if (live) setReady(true);
     });
     if (desktop) {
       onProgress((task) => {
@@ -760,7 +774,7 @@ export function App() {
       }
       style={{ "--ui-alpha": uiAlpha, "--ui-blur": uiBlur }}
       onDragOverCapture={(e) => {
-        if (e.target.closest(".skin-stage,.dropzone,.resource-dropzone")) {
+        if (e.target.closest(".skin-stage,.wardrobe-stage,.wardrobe-dropzone,.dropzone,.resource-dropzone")) {
           depth.current = 0;
           D(false);
         }
@@ -901,7 +915,7 @@ export function App() {
           })}
         </nav>
       </div>
-      <GlassSceneVisible.Provider value={!splash}>
+      <GlassSceneVisible.Provider value={glassReady && !splash}>
         <MovingWallpaper.Provider
           value={
             displayedWallpaper?.kind === "video" ||
@@ -940,14 +954,15 @@ export function App() {
           )}
           <Modals />
           <DiagnosisPopup />
-          <Assistant ready={ready && !splash} />
+          <Suspense fallback={null}>
+            <Assistant ready={ready && !splash} />
+          </Suspense>
         </MovingWallpaper.Provider>
       </GlassSceneVisible.Provider>
       <Toast />
       <AppCompletions />
       <ReleaseNotices ready={ready && !splash} />
       <HotfixStartup ready={ready && !splash} />
-      {splash && <Splash ready={ready} finish={finish} />}
       </main>
     </div>
   );

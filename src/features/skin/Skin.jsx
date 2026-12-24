@@ -148,33 +148,43 @@ export function Skin() {
     DetectedModel(w.selected.model);
     ManualModel(false);
   }, [w.selected.texture, w.account?.id]);
+  // Snapshot on drop. Browser FileLists expire after the event, and the desktop
+  // bridge can send the same path again while the dialog is already open.
+  const receiveDrop = useCallback((files) => {
+    Drag(false);
+    Dropped(Array.from(files));
+    ImportOpen(true);
+  }, []);
   useEffect(() => {
     if (!desktop) return;
     const nativeDrop = (raw) => {
       const detail = raw.detail;
       if (detail.type === "enter" || detail.type === "over") Drag(true);
       else if (detail.type === "leave") Drag(false);
-      else if (detail.type === "drop") {
-        Drag(false);
-        const path = detail.paths[0];
-        if (!path || !/\.png$/i.test(path)) return;
-        void api("read_image", {
-          path,
-          maxBytes: 5 * 1024 * 1024,
-        })
-          .then((image) => {
-            const bytes = Uint8Array.from(atob(image.base64), (char) =>
-              char.charCodeAt(0),
-            );
-            Dropped(new File([bytes], image.name, { type: image.mime }));
-            ImportOpen(true);
-          })
-          .catch((error) => RenderError(String(error).replace(/^Error: /, "")));
-      }
+      else if (detail.type === "drop") receiveDrop(detail.paths);
     };
     window.addEventListener("kynex-native-drag", nativeDrop);
     return () => window.removeEventListener("kynex-native-drag", nativeDrop);
-  }, []);
+  }, [receiveDrop]);
+  function dragOver(e) {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = "copy";
+    Drag(true);
+  }
+  const dropHandlers = {
+    onDragEnter: dragOver,
+    onDragOver: dragOver,
+    onDragLeave(e) {
+      if (!e.currentTarget.contains(e.relatedTarget)) Drag(false);
+    },
+    onDrop(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      receiveDrop(e.dataTransfer.files);
+    },
+  };
   const defaultEntry = useMemo(
     () => ({
       id: "default",
@@ -330,27 +340,11 @@ export function Skin() {
             </div>
           </header>
           <div
-            className={"wardrobe-stage" + (drag ? " is-dragging" : "")}
+            className={"wardrobe-stage" + (drag && !importOpen ? " is-dragging" : "")}
             data-viewer-status={
               unavailable ? "fallback" : loaded ? "ready" : "loading"
             }
-            onDragOver={(e) => {
-              e.preventDefault();
-              Drag(true);
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget)) Drag(false);
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              Drag(false);
-              const file = e.dataTransfer.files[0];
-              if (file) {
-                Dropped(file);
-                ImportOpen(true);
-              }
-            }}
+            {...dropHandlers}
           >
             <div className="wardrobe-halo" />
             <div className="wardrobe-floor" />
@@ -379,7 +373,7 @@ export function Skin() {
             {!loaded && !unavailable && (
               <span className="wardrobe-loading">正在加载皮肤…</span>
             )}
-            {drag && (
+            {drag && !importOpen && (
               <div className="wardrobe-drop-overlay">
                 <Plus size={30} />
                 <b>松开鼠标导入皮肤</b>
@@ -705,7 +699,9 @@ export function Skin() {
       <MotionPresence>
         {importOpen && (
           <SkinImport
-            initial={dropped}
+            dropped={dropped}
+            dragging={drag}
+            dropHandlers={dropHandlers}
             onClose={() => ImportOpen(false)}
             onSave={(entry) => {
               w.save(entry);

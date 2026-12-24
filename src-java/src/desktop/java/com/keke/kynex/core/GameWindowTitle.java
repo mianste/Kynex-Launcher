@@ -9,42 +9,64 @@ import com.sun.jna.win32.StdCallLibrary;
 
 /** Maintains the title of windows owned by this launch, including recreated fullscreen windows. */
 final class GameWindowTitle {
-    private GameWindowTitle() {}
+    private final String suffix;
+    private String base;
+    private Pointer gameWindow;
 
-    static void watch(Process process, String title) {
-        if (title.isBlank() || !System.getProperty("os.name").startsWith("Windows")) return;
+    GameWindowTitle(GameBranding.Title title) {
+        suffix = title.suffix();
+        base = "Minecraft " + title.version();
+    }
+
+    static void watch(Process process, GameBranding.Title title) {
+        if (title.suffix().isBlank() || !System.getProperty("os.name").startsWith("Windows")) return;
         Thread.ofPlatform().name("kynex-game-title-" + process.pid()).daemon().start(() -> {
             try {
+                var state = new GameWindowTitle(title);
                 while (process.isAlive()) {
-                    apply(process.pid(), title);
-                    Thread.sleep(750);
+                    state.apply(process.pid());
+                    Thread.sleep(150);
                 }
             } catch (InterruptedException stopped) {
                 Thread.currentThread().interrupt();
             } catch (RuntimeException | LinkageError unavailable) {
-                // Title customization must not prevent launching or monitoring the game.
                 System.err.println("无法设置游戏窗口标题：" + unavailable.getMessage());
             }
         });
     }
 
-    static int apply(long processId, String title) {
-        int[] changed = {0};
-        User32.API.EnumWindows((window, ignored) -> {
-            var owner = new IntByReference();
-            User32.API.GetWindowThreadProcessId(window, owner);
-            if (Integer.toUnsignedLong(owner.getValue()) != processId || !User32.API.IsWindowVisible(window)
-                || User32.API.GetWindow(window, 4) != null) return true;
-            char[] text = new char[1024];
-            User32.API.GetWindowTextW(window, text, text.length);
-            if (title.equals(Native.toString(text))) return true;
-            // A hung game must not stall launch detection. Never broadcast to other processes.
-            Pointer sent = User32.API.SendMessageTimeoutW(window, 0x000C, Pointer.NULL, new WString(title),
+    String format(String current) {
+        if (current.equals(base + suffix)) return current;
+        if (current.startsWith("Minecraft* ") || current.startsWith("Minecraft ")) {
+            if (current.endsWith(suffix)) current = current.substring(0, current.length() - suffix.length());
+            int status = current.indexOf(" - ");
+            base = status < 0 ? current : current.substring(0, status);
+        }
+        return base + suffix;
+    }
+
+    void apply(long processId) {
+        if (gameWindow != null && update(gameWindow, processId)) return;
+        gameWindow = null;
+        User32.API.EnumWindows((window, ignored) -> !update(window, processId), Pointer.NULL);
+    }
+
+    private boolean update(Pointer window, long processId) {
+        var owner = new IntByReference();
+        User32.API.GetWindowThreadProcessId(window, owner);
+        if (Integer.toUnsignedLong(owner.getValue()) != processId || !User32.API.IsWindowVisible(window)
+            || User32.API.GetWindow(window, 4) != null) return false;
+        char[] text = new char[1024];
+        User32.API.GetWindowTextW(window, text, text.length);
+        String current = Native.toString(text);
+        if (gameWindow == null && !current.startsWith("Minecraft")) return false;
+        gameWindow = window;
+        String desired = format(current);
+        if (!desired.equals(current)) {
+            User32.API.SendMessageTimeoutW(window, 0x000C, Pointer.NULL, new WString(desired),
                 0x0002 | 0x0020, 250, new PointerByReference());
-            if (sent != null) changed[0]++;
-            return true;
-        }, Pointer.NULL);
-        return changed[0];
+        }
+        return true;
     }
 
     public interface User32 extends StdCallLibrary {

@@ -1696,10 +1696,11 @@ void main() {
 }
 `
 
-function createEngine(): GlassEngine | null {
+async function createEngine() {
   const glCanvas = document.createElement('canvas')
   const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   if (!gl) return null
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type)
     if (!s) return null
@@ -1714,6 +1715,15 @@ function createEngine(): GlassEngine | null {
   gl.attachShader(program, vs)
   gl.attachShader(program, fs)
   gl.linkProgram(program)
+  // LINK_STATUS can block the entire first paint for seconds on a cold driver.
+  // Let the compositor and input handlers run while the program is linking.
+  if (parallel) {
+    gl.flush()
+    while (!gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) {
+      if (gl.isContextLost()) return null
+      await new Promise(resolve => requestAnimationFrame(resolve))
+    }
+  }
   // A shader's own status is asked for only when linking fails: every such question waits for
   // the GPU, and a program that linked has answered it.
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
@@ -3591,10 +3601,22 @@ function createEngine(): GlassEngine | null {
 }
 
 let engine: GlassEngine | null | undefined
+let preparing
+
+export function prepareGlassEngine() {
+  if (typeof window === 'undefined' || engine !== undefined) return Promise.resolve(engine)
+  return preparing ??= createEngine()
+    .catch(() => null)
+    .then(result => {
+      preparing = undefined
+      engine = result
+      return result
+    })
+}
 
 /** The shared engine (created on first use, client only). `null` = no WebGL2: use the CSS look. */
 export function getGlassEngine(): GlassEngine | null {
   if (typeof window === 'undefined') return null
-  if (engine === undefined) engine = createEngine()
-  return engine
+  if (engine === undefined) void prepareGlassEngine()
+  return engine ?? null
 }

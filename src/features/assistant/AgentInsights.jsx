@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, desktop } from "../../lib/bridge";
 import { Button } from "../../components/ui";
 import { useStore } from "../../store";
@@ -8,34 +8,34 @@ export function unreadInsights(items) {
 export function useInsights(ready, open, directoryId) {
   const [items, Items] = useState([]),
     [error, E] = useState("");
+  const isOpen = useRef(open);
+  isOpen.current = open;
   const load = useCallback(
     async (check = false) => {
       try {
-        const rows = await api("agent_tool", {
+        let rows = await api("agent_tool", {
           tool: check ? "insights_check" : "insights_list",
           directoryId,
           requestId: crypto.randomUUID(),
-          args: { markRead: open },
+          args: { markRead: isOpen.current },
         });
-        if (Array.isArray(rows)) Items(rows);
-        if (check && open) {
-          const read = await api("agent_tool", {
+        if (isOpen.current && Array.isArray(rows) && unreadInsights(rows)) {
+          rows = await api("agent_tool", {
             tool: "insights_list",
             directoryId,
             args: { markRead: true },
           });
-          if (Array.isArray(read)) Items(read);
         }
+        if (Array.isArray(rows)) Items(rows);
         E("");
       } catch {
         E("提醒检查暂未完成，可稍后重试。");
       }
     },
-    [directoryId, open],
+    [directoryId],
   );
   useEffect(() => {
     if (!ready || !desktop) return;
-    void load();
     const check = () => void load(true);
     const startup = setTimeout(check, 15000),
       timer = setInterval(check, 6 * 3600000);
@@ -43,13 +43,14 @@ export function useInsights(ready, open, directoryId) {
       clearTimeout(startup);
       clearInterval(timer);
     };
-  }, [ready, directoryId]);
+  }, [ready, load]);
   useEffect(() => {
     if (ready && desktop) void load();
-  }, [open, load, ready]);
+  }, [load, ready]);
+  const unread = unreadInsights(items);
   useEffect(() => {
-    if (open && items.some((item) => !item.seen)) void load();
-  }, [open, items, load]);
+    if (ready && desktop && open && unread) void load();
+  }, [open, unread, load, ready]);
   async function dismiss(key, forever) {
     try {
       await api("agent_tool", {
@@ -66,13 +67,13 @@ export function useInsights(ready, open, directoryId) {
   return {
     items,
     error,
-    unread: unreadInsights(items),
+    unread,
     dismiss,
     refresh: () => load(true),
   };
 }
 export function InsightPanel({ items, error, dismiss, refresh }) {
-  const s = useStore();
+  const setPage = useStore((state) => state.setPage);
   return (
     <details className="agent-insights">
       <summary>实例提醒（{items.length}）</summary>
@@ -91,7 +92,7 @@ export function InsightPanel({ items, error, dismiss, refresh }) {
                 type="button"
                 onClick={() => {
                   useStore.setState({ selected: item.instanceId });
-                  s.setPage("library");
+                  setPage("library");
                 }}
               >
                 查看实例

@@ -49,7 +49,7 @@ select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible {
   outline: none;
-  
+
 }
 button {
   transition:
@@ -2165,24 +2165,6 @@ input[type="checkbox"] {
   margin-bottom: 20px;
 }
 /* KXL 原创启动动画：单阶段 220–280ms，顺序约 1.7s */
-.splash {
-  position: absolute;
-  inset: 0;
-  z-index: 150;
-  background: var(--glass);
-  display: grid;
-  place-items: center;
-  will-change: opacity, transform;
-  transform: translateZ(0);
-  transition:
-    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.splash.exit {
-  opacity: 0;
-  transform: scale(1.035) translateZ(0);
-  pointer-events: none;
-}
 .splash-grid {
   position: absolute;
   inset: 0;
@@ -2200,33 +2182,12 @@ input[type="checkbox"] {
   height: 400px;
   background: radial-gradient(ellipse, var(--accent-low), transparent 67%);
 }
-.splash-center {
-  position: relative;
-  text-align: center;
-  width: 360px;
-  opacity: 0;
-  transform: scale(0.94) translateZ(0);
-  will-change: transform, opacity;
-  transition:
-    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.splash.armed .splash-center {
-  opacity: 1;
-  transform: scale(1) translateZ(0);
-}
 .splash-kicker {
   font: 9px var(--mono);
   color: var(--text3);
   letter-spacing: 5px;
   opacity: 0;
   animation: page-in 220ms 80ms forwards;
-}
-.kxl-mark {
-  width: 360px;
-  max-width: 100%;
-  color: var(--accent);
-  overflow: visible;
 }
 .mark-frame {
   opacity: 0.4;
@@ -2636,160 +2597,6 @@ input[type="checkbox"] {
   width: 100% !important;
   height: 100% !important;
 }
-.kxl-mark {
-  position: relative;
-  width: 244px;
-  height: 244px;
-  border-radius: 22%;
-  overflow: hidden;
-  color: var(--brand-green);
-}
-.kxl-mark-static {
-  display: block;
-  object-fit: contain;
-}
-.kxl-mark.animated {
-  contain: layout style paint;
-  isolation: isolate;
-  transform: translateZ(0);
-}
-.kxl-mark .prism-facets,
-.kxl-mark .prism-base,
-.kxl-mark .prism-outline,
-.kxl-mark .prism-sweep-mask {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.kxl-mark .prism-facets,
-.kxl-mark .prism-outline,
-.kxl-mark .prism-sweep-mask {
-  display: none;
-}
-.animated .prism-base {
-  display: block;
-  object-fit: contain;
-  opacity: 0;
-  transform: translateZ(0);
-  will-change: opacity;
-}
-.animated.playing .prism-base {
-  animation: prism-base-in 320ms cubic-bezier(0.22, 1, 0.36, 1) 740ms forwards;
-}
-.animated .prism-facets {
-  display: block;
-}
-.animated .prism-facet {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  opacity: 0;
-  transform: translateZ(0);
-  will-change: opacity, transform;
-}
-.animated.playing .prism-facet {
-  animation: prism-facet-in 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.animated .facet-0 {
-  clip-path: polygon(
-    14.67% 17.62%,
-    20.02% 13.72%,
-    37.32% 24.16%,
-    37.32% 41.47%,
-    37.88% 58.53%,
-    37.88% 80.06%,
-    20.02% 89.95%,
-    14.67% 82.46%
-  );
-  animation-delay: 160ms;
-}
-.animated .facet-1 {
-  clip-path: polygon(
-    37.88% 41.31%,
-    64.04% 17.86%,
-    87.4% 13.32%,
-    87.4% 26%,
-    61.4% 51.12%,
-    50.56% 47.85%,
-    37.88% 58.53%
-  );
-  animation-delay: 340ms;
-}
-.animated .facet-2 {
-  clip-path: polygon(
-    37.88% 58.53%,
-    50.56% 47.85%,
-    61.4% 51.12%,
-    87.4% 77.03%,
-    87.4% 92.03%,
-    63.8% 85.96%
-  );
-  animation-delay: 520ms;
-}
-.animated .prism-outline {
-  display: block;
-  overflow: visible;
-}
-.animated .prism-edge {
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-}
-.animated.playing .prism-edge {
-  animation: prism-edge-in 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.animated .edge-stem {
-  animation-delay: 60ms;
-}
-.animated .edge-upper {
-  animation-delay: 220ms;
-}
-.animated .edge-lower {
-  animation-delay: 380ms;
-}
-.animated .prism-sweep-mask {
-  display: block;
-  overflow: hidden;
-  clip-path: polygon(
-    14.67% 17.62%,
-    20.02% 13.72%,
-    37.32% 24.16%,
-    37.32% 41.47%,
-    37.88% 41.31%,
-    64.04% 17.86%,
-    87.4% 13.32%,
-    87.4% 26%,
-    61.4% 51.12%,
-    87.4% 77.03%,
-    87.4% 92.03%,
-    63.8% 85.96%,
-    37.88% 58.53%,
-    37.88% 80.06%,
-    20.02% 89.95%,
-    14.67% 82.46%
-  );
-}
-.animated .prism-sweep {
-  position: absolute;
-  top: -25%;
-  left: -55%;
-  width: 42%;
-  height: 150%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgb(255 255 255 / 62%) 50%,
-    transparent 100%
-  );
-  transform: translate3d(0, 0, 0) rotate(-22deg);
-  will-change: transform;
-}
-.animated.playing .prism-sweep {
-  animation: prism-shine 460ms cubic-bezier(0.25, 0.8, 0.25, 1) 980ms forwards;
-}
 .splash-monogram {
   font: 600 28px var(--mono);
   letter-spacing: 10px;
@@ -2822,59 +2629,6 @@ input[type="checkbox"] {
 }
 .splash-loading i {
   background: linear-gradient(90deg, var(--brand-blue), var(--brand-green));
-}
-@keyframes prism-base-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes prism-facet-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 6px, 0) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-@keyframes prism-edge-in {
-  from {
-    stroke-dashoffset: 100;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes prism-shine {
-  from {
-    transform: translate3d(0, 0, 0) rotate(-22deg);
-  }
-  to {
-    transform: translate3d(420%, 0, 0) rotate(-22deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .splash-center {
-    opacity: 1;
-    transform: none;
-  }
-  .animated .prism-base,
-  .animated .prism-facet {
-    opacity: 1;
-  }
-  .animated .prism-edge {
-    stroke-dashoffset: 0;
-  }
-  .splash-monogram {
-    opacity: 1;
-  }
-  .animated .prism-sweep {
-    display: none;
-  }
 }
 
 .logo {
@@ -4121,7 +3875,7 @@ textarea {
 .news-feature:focus-visible,
 .news-card:focus-visible {
   outline: none;
-  
+
 }
 .news-feature {
   display: grid;
@@ -5055,7 +4809,7 @@ body {
 }
 .music-mode:focus-visible {
   outline: none;
-  
+
 }
 .music-player-bar .music-controls .music-play {
   width: 42px;

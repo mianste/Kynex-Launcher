@@ -1,0 +1,59 @@
+name: Sign Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version
+        required: true
+        type: string
+      sha256:
+        description: Verified installer SHA-256
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify draft installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ inputs.sha256 }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          test "$(jq -r .version config/build-channel.json)" = "$VERSION"
+          name="Kynex.Launcher.v$VERSION.Setup.exe"
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.draft and .tag_name == \"v$VERSION\" and .target_commitish == \"$GITHUB_SHA\") | .assets[] | select(.name == \"$name\") | .id")
+          test -n "$asset"
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$asset" -H 'Accept: application/octet-stream' > "$name"
+          echo "$DIGEST  $name" | sha256sum -c
+          sudo apt-get update -qq
+          sudo apt-get install -y minisign
+      - name: Sign and verify
+        env:
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          name="Kynex.Launcher.v$VERSION.Setup.exe"
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          test -n "$SIGNING_KEY"
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "$key"
+          unset SIGNING_KEY
+          comment=$(printf 'timestamp:%s\tfile:%s\tversion:%s' "$(date +%s)" "$name" "$VERSION")
+          printf '\n' | minisign -S -s "$key" -m "$name" -t "$comment"
+          mkdir signed
+          base64 -w0 "$name.minisig" > "signed/$name.sig"
+          node scripts/verify-update-signature.mjs "$name" "signed/$name.sig" "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-signature
+          path: signed/*.sig
+          if-no-files-found: error
+          retention-days: 3

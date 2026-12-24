@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/lib/bridge";
+import { instanceGroup } from "../src/features/library/instanceList";
 
 vi.mock("../src/lib/bridge", () => ({
   desktop: true,
@@ -35,6 +36,39 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("实例选择持久化", () => {
+  it("keeps custom Forge icons in the modded group throughout a refresh", async () => {
+    const { useStore } = await import("../src/store/index.js");
+    const rows = [
+      { id: "first", loader: "forge", icon: "custom" },
+      { id: "chosen", loader: "neoforge", modpack: true },
+      { id: "third", loader: "vanilla", packLogo: "local-logo" },
+    ];
+    useStore.setState({
+      directoryId: "qa",
+      instances: rows.map((row) => ({ ...row, packIcon: "cached" })),
+    });
+    const snapshots = [];
+    const stop = useStore.subscribe(({ instances }) => snapshots.push(instances));
+    let finish;
+    const icons = new Promise((resolve) => { finish = resolve; });
+    const previous = api.getMockImplementation();
+    api.mockImplementation((action, payload) => {
+      if (action === "list_instances") return Promise.resolve(rows);
+      if (action === "hydrate_pack_icons") return icons;
+      return previous(action, payload);
+    });
+    await useStore.getState().refresh();
+    expect(useStore.getState().instances[1].packIcon).toBe("cached");
+    finish(rows.map((row) => ({ ...row, packIcon: "loaded" })));
+    await icons;
+    stop();
+    expect(useStore.getState().instances[1].packIcon).toBe("loaded");
+    for (const snapshot of snapshots) {
+      expect(snapshot.map(instanceGroup)).toEqual(["模组版本", "整合包", "原版"]);
+      expect(snapshot.map((row) => row.id)).toEqual(["first", "chosen", "third"]);
+    }
+    expect(instanceGroup({ packSource: { provider: "modrinth" } })).toBe("整合包");
+  });
   it("restores the last selection from old settings without a saved directory id", async () => {
     localStorage.setItem(
       "kynex-v092",

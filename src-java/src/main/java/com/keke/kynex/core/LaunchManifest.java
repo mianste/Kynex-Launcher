@@ -312,13 +312,18 @@ final class LaunchManifest {
         }
     }
 
-    static String windowTitle(JsonObject settings, JsonObject variables) {
+    static String windowSuffix(JsonObject settings, JsonObject variables) {
         String title = text(settings, "customInfo", "").strip();
+        if (title.isEmpty()) return "";
         var values = new TreeMap<String, String>(TEXT_ORDER);
-        for (String key : variables.keySet()) values.put(key, required(variables, key));
-        title = customSubstitute(title, values);
-        if (title.length() > 256) title = title.substring(0, 256);
-        return title.replaceAll("[\\p{Cntrl}]", " ");
+        // Window text is public. Never expand session tokens or other private launch variables here.
+        for (String key : List.of("auth_player_name", "auth_uuid", "version_name", "instance_name",
+                "minecraft_directory", "instance_directory", "isolated_directory")) {
+            if (variables.has(key)) values.put(key, required(variables, key));
+        }
+        title = customSubstitute(title, values).replaceAll("[\\p{Cntrl}]", " ").strip();
+        if (title.codePointCount(0, title.length()) > 256) title = title.substring(0, title.offsetByCodePoints(0, 256));
+        return title.isEmpty() ? "" : "(" + title + ")";
     }
 
     // Single pass: substituted user names and paths must not be interpreted as new markers.

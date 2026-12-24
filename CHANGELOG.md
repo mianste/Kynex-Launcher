@@ -1,3 +1,9 @@
+# v2.4.1
+
+- 更新了新功能，修复了bug。散步回来吹了会儿风，心情很轻松
+
+[下载 v2.4.1](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.4.1)
+
 # v2.4.0
 
 - 更新了新功能，修复了bug。傍晚吹着晚风打包新版本，心情很舒畅

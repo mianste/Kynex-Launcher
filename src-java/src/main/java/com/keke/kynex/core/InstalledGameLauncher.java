@@ -42,7 +42,7 @@ final class InstalledGameLauncher {
 
     @FunctionalInterface
     interface LaunchObserver {
-        void started(Process process, Path log, Path gameDirectory, String title) throws IOException, InterruptedException;
+        void started(Process process, Path log, Path gameDirectory, GameBranding.Title title) throws IOException, InterruptedException;
     }
 
     JsonObject launch(JsonObject payload, GameRuntimeInstaller installer, MicrosoftLogin login, ExternalLogin external,
@@ -117,9 +117,8 @@ final class InstalledGameLauncher {
                 String globalGameArgs = text(global, "gameArgs", "");
                 if (!globalGameArgs.isBlank()) effectiveSettings.addProperty("gameArgs", globalGameArgs);
             }
-            for (String key : List.of("fullscreen", "customInfo")) {
-                if (!effectiveSettings.has(key) && global.has(key)) effectiveSettings.add(key, global.get(key));
-            }
+            if (!effectiveSettings.has("fullscreen") && global.has("fullscreen"))
+                effectiveSettings.add("fullscreen", global.get("fullscreen"));
             var request = new JsonObject();
             request.add("version", version);
             request.add("settings", effectiveSettings);
@@ -131,9 +130,16 @@ final class InstalledGameLauncher {
             launchVariables.addProperty("instance_directory", instance + File.separator);
             launchVariables.addProperty("isolated_directory", gameDir + File.separator);
             request.add("variables", launchVariables);
-            String windowTitle = LaunchManifest.windowTitle(effectiveSettings, launchVariables);
+            // Instance files contain a snapshot from installation, including the then-current title.
+            String suffix = LaunchManifest.windowSuffix(global.has("customInfo") ? global : settings, launchVariables);
+            var windowTitle = new GameBranding.Title(game, suffix);
             var command = new ArrayList<String>();
             command.add(runtime);
+            try {
+                command.add(GameBranding.argument(natives, suffix));
+            } catch (IOException unavailable) {
+                System.err.println("无法准备游戏版本标记：" + unavailable.getMessage());
+            }
             for (JsonElement argument : LaunchManifest.arguments(request, platform)) command.add(argument.getAsString());
 
             Path log = workspace.log;
@@ -191,7 +197,7 @@ final class InstalledGameLauncher {
         values.addProperty("auth_access_token", session.token());
         values.addProperty("user_type", session.kind());
         values.addProperty("version_name", game);
-        values.addProperty("version_type", "release");
+        values.addProperty("version_type", "kxl");
         values.addProperty("game_directory", gameDir.toString());
         values.addProperty("assets_root", root.resolve("assets").toString());
         values.addProperty("assets_index_name", index);

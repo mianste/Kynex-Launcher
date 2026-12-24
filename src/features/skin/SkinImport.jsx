@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Upload, Link2, Search } from "lucide-react";
 import { Button, Modal, Tabs, Field, Input } from "../../components/ui";
-import { desktop, pickImageFile } from "../../lib/bridge";
+import { desktop, pickImageFile, readImageFile } from "../../lib/bridge";
 import { decodeSkin, importRemote } from "./skinIO";
 import { SkinSprite } from "./SkinSprite";
-export function SkinImport({ initial, onClose, onSave }) {
+export function SkinImport({ dropped, dragging, dropHandlers, onClose, onSave }) {
   const [tab, Tab] = useState("本地文件"),
     [value, Value] = useState(""),
     [draft, Draft] = useState(null),
@@ -35,12 +35,25 @@ export function SkinImport({ initial, onClose, onSave }) {
     }
   }
   useEffect(() => {
-    if (initial) void enter(() => decodeSkin(initial));
+    if (dropped) {
+      Tab("本地文件");
+      Value("");
+      Draft(null);
+      void enter(async (signal) => {
+        if (dropped.length !== 1) throw new Error("请一次拖入一张 PNG 皮肤");
+        const source = dropped[0];
+        if (typeof source !== "string") return decodeSkin(source);
+        if (!/\.png$/i.test(source)) throw new Error("只支持 PNG 皮肤");
+        const file = await readImageFile(source);
+        signal.throwIfAborted();
+        return decodeSkin(file);
+      });
+    }
     return () => {
       sequence.current++;
       request.current?.abort();
     };
-  }, []);
+  }, [dropped]);
   function choose() {
     if (!desktop) {
       input.current?.click();
@@ -86,10 +99,14 @@ export function SkinImport({ initial, onClose, onSave }) {
         }}
       />
       {tab === "本地文件" ? (
-        <button className="wardrobe-dropzone" onClick={choose}>
+        <button
+          className={"wardrobe-dropzone" + (dragging ? " is-dragging" : "")}
+          onClick={choose}
+          {...dropHandlers}
+        >
           <Upload size={26} />
-          <b>选择 PNG 皮肤</b>
-          <span>也可直接拖入主预览区</span>
+          <b>{dragging ? "松开鼠标导入皮肤" : "选择 PNG 皮肤"}</b>
+          <span>也可将 PNG 文件拖到这里</span>
           <small>64×64 / 64×32 / HD 至 1024 · 最大 5 MB</small>
         </button>
       ) : (
@@ -161,7 +178,7 @@ export function SkinImport({ initial, onClose, onSave }) {
           </div>
         </div>
       )}
-      {busy && <p role="status">正在下载皮肤…</p>}
+      {busy && <p role="status">正在读取皮肤…</p>}
       {error && (
         <div role="alert" className="notice error">
           {error}

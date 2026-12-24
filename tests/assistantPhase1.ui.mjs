@@ -49,7 +49,10 @@ try {
  await page.getByRole('button',{name:'停止生成',exact:true}).waitFor();
  await page.locator('.assistant-thinking').waitFor();
  const firstThinking=await page.locator('.assistant-thinking-core i').first().evaluate(e=>getComputedStyle(e).transform);
- await page.waitForTimeout(80);
+ await page.waitForFunction(first => {
+   const spinner = document.querySelector('.assistant-thinking-core i');
+   return spinner && getComputedStyle(spinner).transform !== first;
+ }, firstThinking, {timeout:2000});
  const secondThinking=await page.locator('.assistant-thinking-core i').first().evaluate(e=>getComputedStyle(e).transform);
  assert.notEqual(firstThinking,secondThinking,'思考动画应变化');
  await page.emulateMedia({reducedMotion:'reduce'});

@@ -12,6 +12,7 @@ import {
   warmInstanceResources,
 } from "./resourcePreviews";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { instanceGroup } from "./instanceList";
 import {
   Box,
   Globe,
@@ -156,10 +157,7 @@ export function Library({ importPack }) {
   );
   const groups = { 整合包: [], 模组版本: [], 原版: [] };
   for (const instance of shown) {
-    const group = instance.modpack || instance.packSource || instance.packIcon || instance.packLogo
-      ? "整合包"
-      : instance.loader === "vanilla" ? "原版" : "模组版本";
-    groups[group].push(instance);
+    groups[instanceGroup(instance)].push(instance);
   }
   async function uploadIcon(id) {
     if (!(await chooseInstanceIcon(id))) return;

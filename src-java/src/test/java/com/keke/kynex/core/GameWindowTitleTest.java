@@ -14,6 +14,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledOnOs(OS.WINDOWS)
 final class GameWindowTitleTest {
+    @Test void keepsNativeVersionStarAndOneSuffixAcrossScreens() {
+        var state = new GameWindowTitle(new GameBranding.Title("26.2", "(珂珂 - 玩家)"));
+        String expected = "Minecraft* 26.2(珂珂 - 玩家)";
+        for (String caption : java.util.List.of("Minecraft* 26.2", expected,
+                "Minecraft* 26.2 - 单人游戏", "背包", "设置", "Minecraft* 26.2 - 多人游戏"))
+            assertEquals(expected, state.format(caption));
+    }
+
     @Test void changesRealWindowOfOnlyTheLaunchedProcess() {
         assertTimeoutPreemptively(Duration.ofSeconds(15), () -> {
             Process target = fixture("Minecraft 1.8.9");
@@ -21,9 +29,8 @@ final class GameWindowTitleTest {
             try (var first = output(target); var second = output(other)) {
                 assertEquals("Minecraft 1.8.9", first.readLine());
                 assertEquals("Unrelated application", second.readLine());
-                String custom = "KXL · 1.8.9 · 测试玩家";
-                assertTrue(GameWindowTitle.apply(target.pid(), custom) > 0, "Native title update must succeed");
-                GameWindowTitle.watch(target, custom);
+                String custom = "Minecraft 1.8.9(测试玩家)";
+                GameWindowTitle.watch(target, new GameBranding.Title("1.8.9", "(测试玩家)"));
                 String title;
                 long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
                 title = "";

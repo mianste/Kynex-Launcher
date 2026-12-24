@@ -53,15 +53,17 @@ export function GlassMenuSurface({
   scrollProps,
   ...props
 }) {
+  const visible = useContext(GlassSceneVisible);
   return (
     <div
       data-fixed-ink=""
       data-glass-popup=""
+      data-glass-off={visible ? undefined : ""}
       data-glass-skip=""
       className={className}
       {...props}
     >
-      <GlassPopupSurface popup={popup} />
+      {visible && <GlassPopupSurface popup={popup} />}
       <div data-glass-list="" className="glass-menu-scroll" {...scrollProps}>
         {children}
       </div>

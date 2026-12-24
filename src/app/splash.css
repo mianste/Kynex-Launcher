@@ -1,0 +1,215 @@
+/* First paint only. The 256px PNG is the existing full-size entry in installer/assets/icon.ico. */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+.splash.exit {
+  opacity: 0;
+  transform: scale(1.035);
+  pointer-events: none;
+}
+.splash-center {
+  display: grid;
+  place-items: center;
+}
+.kxl-mark {
+  position: relative;
+  width: 244px;
+  height: 244px;
+  border-radius: 0;
+  overflow: visible;
+  color: var(--brand-green);
+}
+.kxl-mark-static {
+  display: block;
+  object-fit: contain;
+}
+.kxl-mark.animated {
+  contain: layout style paint;
+  isolation: isolate;
+  transform: translateZ(0);
+}
+.kxl-mark .prism-facets,
+.kxl-mark .prism-base,
+.kxl-mark .prism-outline,
+.kxl-mark .prism-sweep-mask {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.kxl-mark .prism-facets,
+.kxl-mark .prism-outline,
+.kxl-mark .prism-sweep-mask {
+  display: none;
+}
+.animated .prism-base {
+  display: block;
+  object-fit: contain;
+  opacity: 0;
+  transform: translateZ(0);
+  will-change: opacity;
+}
+.animated.playing .prism-base {
+  animation: prism-base-in 320ms cubic-bezier(0.22, 1, 0.36, 1) 430ms forwards;
+}
+.animated .prism-facets {
+  display: block;
+}
+.animated .prism-facet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transform: translateZ(0);
+  will-change: opacity, transform;
+}
+.animated.playing .prism-facet {
+  animation: prism-facet-in 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animated.playing .facet-0 {
+  clip-path: polygon(
+    14.67% 17.62%,
+    20.02% 13.72%,
+    37.32% 24.16%,
+    37.32% 41.47%,
+    37.88% 58.53%,
+    37.88% 80.06%,
+    20.02% 89.95%,
+    14.67% 82.46%
+  );
+  animation-delay: 0ms;
+}
+.animated.playing .facet-1 {
+  clip-path: polygon(
+    37.88% 41.31%,
+    64.04% 17.86%,
+    87.4% 13.32%,
+    87.4% 26%,
+    61.4% 51.12%,
+    50.56% 47.85%,
+    37.88% 58.53%
+  );
+  animation-delay: 105ms;
+}
+.animated.playing .facet-2 {
+  clip-path: polygon(
+    37.88% 58.53%,
+    50.56% 47.85%,
+    61.4% 51.12%,
+    87.4% 77.03%,
+    87.4% 92.03%,
+    63.8% 85.96%
+  );
+  animation-delay: 210ms;
+}
+.animated .prism-outline {
+  display: block;
+  overflow: visible;
+}
+.animated .prism-edge {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+.animated.playing .prism-edge {
+  animation: prism-edge-in 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animated.playing .edge-stem {
+  animation-delay: 0ms;
+}
+.animated.playing .edge-upper {
+  animation-delay: 90ms;
+}
+.animated.playing .edge-lower {
+  animation-delay: 180ms;
+}
+.animated .prism-sweep-mask {
+  display: block;
+  overflow: hidden;
+  clip-path: polygon(
+    14.67% 17.62%,
+    20.02% 13.72%,
+    37.32% 24.16%,
+    37.32% 41.47%,
+    37.88% 41.31%,
+    64.04% 17.86%,
+    87.4% 13.32%,
+    87.4% 26%,
+    61.4% 51.12%,
+    87.4% 77.03%,
+    87.4% 92.03%,
+    63.8% 85.96%,
+    37.88% 58.53%,
+    37.88% 80.06%,
+    20.02% 89.95%,
+    14.67% 82.46%
+  );
+}
+.animated .prism-sweep {
+  position: absolute;
+  top: -25%;
+  left: -55%;
+  width: 42%;
+  height: 150%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 62%) 50%,
+    transparent 100%
+  );
+  transform: translate3d(0, 0, 0) rotate(-22deg);
+  will-change: transform;
+}
+.animated.playing .prism-sweep {
+  animation: prism-shine 330ms cubic-bezier(0.25, 0.8, 0.25, 1) 620ms forwards;
+}
+@keyframes prism-base-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes prism-facet-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes prism-edge-in {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes prism-shine {
+  from {
+    transform: translate3d(0, 0, 0) rotate(-22deg);
+  }
+  to {
+    transform: translate3d(420%, 0, 0) rotate(-22deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash *, .splash {
+    animation: none !important;
+    transition: none !important;
+  }
+  .splash .prism-base { opacity: 1; }
+  .splash .prism-sweep-mask { display: none; }
+}

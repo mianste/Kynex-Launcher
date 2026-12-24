@@ -118,7 +118,7 @@ export function Wallpaper({
     );
     const existing = layerRef.current.find((layer) => layer.key === value.key);
     if (existing) {
-      if (existing.ready) activate(value.key);
+      if (existing.ready && active !== value.key) activate(value.key);
       return;
     }
     const add = () => {

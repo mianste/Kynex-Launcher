@@ -11,6 +11,7 @@ import {
   normalizeHolidayWindowDays,
 } from "../lib/holidays";
 import { useModUpdateState } from "../lib/modUpdateState";
+import { withPackArtwork } from "../features/library/instanceList";
 export const initialSettings = {
   ...defaultInstanceSettings,
   ...DEFAULT_HOLIDAY_SETTINGS,
@@ -146,10 +147,11 @@ export const useStore = create()(
               : {}),
           });
         }
-        await api("download_config", { source: get().settings.downloadSource });
         const [instances, accounts] = await Promise.all([
           api("list_instances"),
           api("list_accounts"),
+          api("download_config", { source: get().settings.downloadSource })
+            .catch((error) => get().notify(String(error))),
         ]);
         if (generation !== refreshGeneration) return;
         const remembered = get().directorySelections[directoryId];
@@ -162,7 +164,7 @@ export const useStore = create()(
           ...(Array.isArray(dirs?.items)
             ? { directories: dirs.items, directoryId }
             : {}),
-          instances,
+          instances: withPackArtwork(instances, get().instances),
           accounts,
           selected,
           directorySelections: {
@@ -177,18 +179,15 @@ export const useStore = create()(
           .then((updated) => {
             if (generation !== refreshGeneration) return;
             if (!Array.isArray(updated)) return;
-            set((state) => ({
-              instances: state.instances.map((current) => {
-                const icon = updated.find((i) => i.id === current.id);
-                return icon
-                  ? {
-                      ...current,
-                      packIcon: icon.packIcon || current.packIcon,
-                      packLogo: icon.packLogo || current.packLogo,
-                    }
-                  : current;
-              }),
-            }));
+            const byId = new Map(updated.map((item) => [item.id, item]));
+            const current = get().instances;
+            const next = current.map((item) => {
+              const icon = byId.get(item.id);
+              if (!icon || (icon.packIcon === item.packIcon && icon.packLogo === item.packLogo))
+                return item;
+              return { ...item, packIcon: icon.packIcon, packLogo: icon.packLogo };
+            });
+            if (next.some((item, index) => item !== current[index])) set({ instances: next });
           })
           .catch(() => {});
       },

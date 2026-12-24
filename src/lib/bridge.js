@@ -75,7 +75,9 @@ export async function pickImageFile(kind) {
       extensions: kind === "skin" ? ["png"] : ["png", "jpg", "jpeg", "webp"],
     },
   ]);
-  if (!path) return null;
+  return path ? readImageFile(path) : null;
+}
+export async function readImageFile(path) {
   const image = await api("read_image", { path, maxBytes: 5 * 1024 * 1024 });
   const bytes = Uint8Array.from(atob(image.base64), (ch) => ch.charCodeAt(0));
   return new File([bytes], image.name, { type: image.mime });

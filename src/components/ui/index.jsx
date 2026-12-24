@@ -1,6 +1,6 @@
 import { Switch as GlassSwitch } from "../liquid-glass/controls/Switch";
 import { RangeInput } from "./LiquidInputs";
-import { ControlGlass } from "./LiquidGlass";
+import { ControlGlass, GlassSceneVisible } from "./LiquidGlass";
 import { GlassLens } from "../liquid-glass/glass-lens";
 import { pressWave } from "../../lib/motionFeedback";
 import { ChoiceSelect } from "./ChoiceSelect";
@@ -227,9 +227,10 @@ export function Card({ children, className = "" }) {
   return <div className={`card ${className}`}>{children}</div>;
 }
 export function Tabs({ items, value, onChange }) {
+  const visible = useContext(GlassSceneVisible);
   return (
     <div className="tabs motion-tabs" role="tablist" data-glass-host="">
-      <GlassLens value={value} />
+      {visible && <GlassLens value={value} />}
       {items.map((t) => (
         <button
           key={t}

@@ -1,18 +1,14 @@
 import { useEffect, useState } from "react";
 import { api, desktop } from "../../lib/bridge";
+const defaultContext = { instance: true, mods: true, latest: true, crash: true };
 export function useAssistantContext(open, directoryId, id) {
   const [value, Value] = useState(null);
-  const [enabled, Enabled] = useState({
-    instance: true,
-    mods: true,
-    latest: true,
-    crash: true,
-  });
+  const [enabled, Enabled] = useState(defaultContext);
   const [notice, Notice] = useState("");
   useEffect(() => {
     Value(null);
     Notice("");
-    Enabled({ instance: true, mods: true, latest: true, crash: true });
+    Enabled(defaultContext);
     if (!open || !desktop || !id) return;
     let live = true;
     void api("assistant_context", { directoryId, id })

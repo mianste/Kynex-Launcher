@@ -579,6 +579,11 @@
 .wardrobe-dropzone:hover {
   border-color: var(--accent);
 }
+.wardrobe-dropzone.is-dragging {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, var(--glass));
+  color: var(--accent);
+}
 .wardrobe-remote {
   display: flex;
   align-items: end;

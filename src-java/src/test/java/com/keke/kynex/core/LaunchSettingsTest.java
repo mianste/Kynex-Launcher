@@ -24,11 +24,21 @@ final class LaunchSettingsTest {
             new LaunchManifest.Platform("windows", "x86_64", "64", Set.of())).asList().stream().map(x -> x.getAsString()).toList();
         assertTrue(args.stream().noneMatch(arg -> arg.startsWith("-Xms")));
         assertFalse(args.contains("KXL 1.21.1"));
-        assertEquals("KXL 1.21.1", LaunchManifest.windowTitle(request.getAsJsonObject("settings"), request.getAsJsonObject("variables")));
+        assertEquals("(KXL 1.21.1)", LaunchManifest.windowSuffix(request.getAsJsonObject("settings"), request.getAsJsonObject("variables")));
         assertTrue(args.contains("-Dname=Player {version}"));
         assertTrue(args.contains("-Ddir=C:\\游戏 目录\\"));
         assertEquals(1, args.stream().filter("--fullscreen"::equals).count());
         assertTrue(args.indexOf("-Dname=Player {version}") < args.indexOf("sample.Main"));
+    }
+
+    @Test void emptyAndSensitiveTitleMarkers() {
+        var settings = new JsonObject();
+        var variables = new JsonObject();
+        variables.addProperty("auth_access_token", "private");
+        settings.addProperty("customInfo", "  ");
+        assertEquals("", LaunchManifest.windowSuffix(settings, variables));
+        settings.addProperty("customInfo", "  珂珂 ${auth_access_token} ");
+        assertEquals("(珂珂 ${auth_access_token})", LaunchManifest.windowSuffix(settings, variables));
     }
 
 }

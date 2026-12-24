@@ -1,23 +1,9 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { App } from "./app/App";
+import { Splash } from "./app/Splash";
 import { api, desktop } from "./lib/bridge";
 import "./tokens.css";
-import "./styles.css";
-import "./features/library/instanceList.css";
-import "./motion.css";
-import "./features/skin/wardrobe.css";
-import "./acrylic.css";
-import "./appearance.css";
-import "./interaction-motion.css";
-import "./window-corners.css";
-import "./workspace.css";
-import "./motion-ui.css";
-import "./holidays.css";
-import "./extra-motion.css";
-import "./focus-feedback.css";
-import "./appearance-transition.css";
-import "./liquid-controls.css";
+import "./app/splash.css";
 class ErrorBoundary extends React.Component {
   state = { error: "" };
   static getDerivedStateFromError(error) {
@@ -54,8 +40,27 @@ if (!import.meta.env.DEV) {
     { capture: true },
   );
 }
+// Keep the splash in its own boundary so loading the full UI cannot restart it.
+const App = React.lazy(() =>
+  import("./app/App").then(({ App }) => ({ default: App })),
+);
+function Startup() {
+  const [splash, setSplash] = React.useState(() =>
+    !new URLSearchParams(location.search).has("nosplash"),
+  );
+  const [ready, setReady] = React.useState(false);
+  const finish = React.useCallback(() => setSplash(false), []);
+  return (
+    <>
+      {splash && <Splash ready={ready} finish={finish} />}
+      <React.Suspense fallback={null}>
+        <App splash={splash} ready={ready} setReady={setReady} />
+      </React.Suspense>
+    </>
+  );
+}
 ReactDOM.createRoot(document.getElementById("root")).render(
   <ErrorBoundary>
-    <App />
+    <Startup />
   </ErrorBoundary>,
 );

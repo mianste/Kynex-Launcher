@@ -32,8 +32,13 @@ final class MultiLaunchTest {
                 request.addProperty("id", id);
                 request.addProperty("accountId", account.get("id").getAsString());
                 request.add("settings", JsonFiles.JSON.fromJson("{\"gameLanguage\":\"none\"}", JsonObject.class));
-                JsonObject reply = new InstalledGameLauncher(root).launchOffline(request);
+                String custom = launches.isEmpty() ? "珂珂" : "";
+                request.getAsJsonObject("settings").addProperty("customInfo", custom);
+                var observed = new ArrayList<GameBranding.Title>();
+                JsonObject reply = new InstalledGameLauncher(root).launch(request, null, null, null,
+                    new MinecraftInstaller.Progress() {}, (process, log, game, title) -> observed.add(title));
                 launches.add(reply);
+                assertEquals(custom.isEmpty() ? "" : "(珂珂)", observed.getFirst().suffix());
                 Path log = Path.of(reply.get("log").getAsString());
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
                 String text;
@@ -41,6 +46,8 @@ final class MultiLaunchTest {
                 assertTrue(text.contains("READY|"), text);
                 Path natives = Path.of(text.lines().filter(line -> line.startsWith("READY|")).findFirst().orElseThrow().substring(6));
                 assertTrue(Files.isRegularFile(natives.resolve("fixture.dll")));
+                assertTrue(Files.isRegularFile(natives.resolve("kxl-branding.jar")));
+                assertTrue(Files.isRegularFile(natives.resolve("kxl-branding-asm.jar")));
                 nativeFolders.add(natives);
             }
             assertEquals(3, launches.stream().map(row -> row.get("pid").getAsLong()).distinct().count());
@@ -90,10 +97,12 @@ final class MultiLaunchTest {
         var settings = new JsonObject();
         settings.addProperty("java", Path.of(System.getProperty("java.home"), "bin", System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java").toString());
         settings.addProperty("memory", 512);
+        settings.addProperty("customInfo", "安装时的文字");
         var config = new JsonObject();config.addProperty("version", id.equals("other-version") ? "1.21.4" : "1.21.1");config.addProperty("loader", "vanilla");config.add("settings", settings);
         JsonFiles.write(instance.resolve("kxl.json"), config);
         var version = JsonFiles.JSON.fromJson("""
-            {"mainClass":"MultiLaunchFixture","libraries":[{"name":"fixture:natives-test:1","downloads":{"artifact":{"path":"fixture-natives.jar"}}}]}
+            {"mainClass":"MultiLaunchFixture","arguments":{"game":["--version","${version_name}","--versionType","${version_type}"]},
+             "libraries":[{"name":"fixture:natives-test:1","downloads":{"artifact":{"path":"fixture-natives.jar"}}}]}
             """, JsonObject.class);
         var java = new JsonObject();java.addProperty("majorVersion", Runtime.version().feature());version.add("javaVersion", java);
         JsonFiles.write(instance.resolve("version.json"), version);
@@ -106,6 +115,8 @@ final class MultiLaunchTest {
             import java.nio.file.*;
             public class MultiLaunchFixture {
                 public static void main(String[] args) throws Exception {
+                    if (!args[0].equals("--version") || !args[1].startsWith("1.21.") ||
+                        !args[2].equals("--versionType") || !args[3].equals("kxl")) throw new AssertionError();
                     System.setOut(new java.io.PrintStream(System.out, true, java.nio.charset.StandardCharsets.UTF_8));
                     Path natives = Path.of(System.getProperty("java.library.path"));
                     if (System.getProperty("os.name").startsWith("Windows")) System.load(natives.resolve("fixture.dll").toString());

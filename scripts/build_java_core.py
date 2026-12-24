@@ -17,11 +17,12 @@ ARCHIVE_JARS = (
 
 
 def build(jdk: Path, gson: Path, output: Path, swt: Path | None = None, jna: Path | None = None,
-          leveldb: Path | None = None, bouncy: Path | None = None) -> None:
+          leveldb: Path | None = None, bouncy: Path | None = None, asm: Path | None = None) -> None:
     project = Path(__file__).resolve().parent.parent / "src-java/src"
     sources = sorted((project / "main/java").rglob("*.java"))
     jdk_bin = jdk.resolve(strict=True) / "bin"
     gson = gson.resolve(strict=True)
+    asm = (asm or gson.with_name("asm-9.11.1.jar")).resolve(strict=True)
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     suffix = ".exe" if os.name == "nt" else ""
@@ -44,6 +45,11 @@ def build(jdk: Path, gson: Path, output: Path, swt: Path | None = None, jna: Pat
     with tempfile.TemporaryDirectory(prefix="kynex-core-") as classes:
         tool("javac", "--release", "21", "-encoding", "UTF-8", "-d", classes,
              "-cp", os.pathsep.join(map(str, jars)), *(str(path) for path in sources))
+        tool("javac", "--release", "8", "-encoding", "UTF-8", "-d", classes, "-cp", str(asm),
+             *(str(path) for path in sorted((project / "agent/java").rglob("*.java"))))
+        branding = Path(classes) / "game-branding"
+        branding.mkdir()
+        shutil.copyfile(asm, branding / "asm.jar")
         config = Path(__file__).resolve().parent.parent / "config"
         catalog = Path(classes) / "schematic-catalog"
         catalog.mkdir()
@@ -87,5 +93,6 @@ if __name__ == "__main__":
     parser.add_argument("--jna-jar", type=Path)
     parser.add_argument("--leveldb-jar", type=Path)
     parser.add_argument("--bouncy-jar", type=Path)
+    parser.add_argument("--asm-jar", type=Path)
     args = parser.parse_args()
-    build(args.jdk, args.gson_jar, args.output, args.swt_jar, args.jna_jar, args.leveldb_jar, args.bouncy_jar)
+    build(args.jdk, args.gson_jar, args.output, args.swt_jar, args.jna_jar, args.leveldb_jar, args.bouncy_jar, args.asm_jar)

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def application_image(jdk: Path, gson: Path, swt: Path, jna: Path, leveldb: Path, bouncy: Path,
-                      frontend: Path, destination: Path) -> Path:
+                      frontend: Path, destination: Path, asm: Path | None = None) -> Path:
     channel = json.loads((ROOT / "config/build-channel.json").read_text(encoding="utf-8"))
     name = channel["mainBinaryName"]
     if channel["channel"] != "stable" or name != "Kynex Launcher Source" or channel["identifier"] != "com.keke.kynex.source":
@@ -28,7 +28,7 @@ def application_image(jdk: Path, gson: Path, swt: Path, jna: Path, leveldb: Path
     with tempfile.TemporaryDirectory(prefix="kynex-desktop-", dir=destination) as temporary:
         stage = Path(temporary)
         work = stage / "core"
-        build(jdk, gson, work, swt, jna, leveldb, bouncy)
+        build(jdk, gson, work, swt, jna, leveldb, bouncy, asm)
         inputs = stage / "input"
         inputs.mkdir()
         for name_in_image in ("core.jar", "gson.jar", "swt.jar", "jna.jar", "leveldb.jar", "bcprov.jar", *ARCHIVE_JARS):
@@ -36,12 +36,14 @@ def application_image(jdk: Path, gson: Path, swt: Path, jna: Path, leveldb: Path
         shutil.copyfile(ROOT / "docs/THIRD-PARTY-NOTICES.txt", inputs / "THIRD-PARTY-NOTICES.txt")
         shutil.copytree(ROOT / "docs/licenses", inputs / "licenses")
         shutil.copytree(frontend.resolve(strict=True), inputs / "dist")
+        # Limit JIT work in the desktop host. Minecraft starts in its own JVM with independent options.
         subprocess.run([str(jpackage), "--type", "app-image", "--name", name,
                         "--app-version", channel["version"], "--vendor", "keke",
                         "--icon", str(ROOT / "installer/assets/icon.ico"),
                         "--dest", str(destination.resolve()), "--input", str(inputs),
                         "--runtime-image", str(work / "runtime"), "--main-jar", "core.jar",
-                        "--main-class", "com.keke.kynex.core.JavaDesktop", "--java-options", "-Dfile.encoding=UTF-8"], check=True)
+                        "--main-class", "com.keke.kynex.core.JavaDesktop", "--java-options", "-Dfile.encoding=UTF-8",
+                        "--java-options", "-XX:TieredStopAtLevel=1"], check=True)
     expected = [image / f"{name}.exe", image / "app/dist/index.html", image / "runtime/bin/java.exe"]
     if not all(file.is_file() for file in expected):
         raise RuntimeError("The Java desktop application image is incomplete")
@@ -58,7 +60,9 @@ if __name__ == "__main__":
     parser.add_argument("--jna-jar", type=Path, required=True)
     parser.add_argument("--leveldb-jar", type=Path, required=True)
     parser.add_argument("--bouncy-jar", type=Path, required=True)
+    parser.add_argument("--asm-jar", type=Path)
     parser.add_argument("--frontend", type=Path, default=ROOT / "dist")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    print(application_image(args.jdk, args.gson_jar, args.swt_jar, args.jna_jar, args.leveldb_jar, args.bouncy_jar, args.frontend, args.output))
+    print(application_image(args.jdk, args.gson_jar, args.swt_jar, args.jna_jar, args.leveldb_jar, args.bouncy_jar,
+                            args.frontend, args.output, args.asm_jar))
