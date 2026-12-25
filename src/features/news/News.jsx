@@ -46,40 +46,50 @@ function dateLabel(value) {
         day: "numeric",
       }).format(date);
 }
-function preloadCover(url, signal) {
-  if (!url || signal.aborted) return Promise.resolve("");
-  return new Promise((resolve) => {
-    const image = new Image();
-    image.referrerPolicy = "no-referrer";
-    const abort = () => finish("");
-    const timer = setTimeout(abort, 8000);
-    function finish(ready) {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", abort);
-      if (!ready) image.removeAttribute("src");
-      resolve(ready);
-    }
-    signal.addEventListener("abort", abort, { once: true });
-    image.src = url;
-    void image.decode().then(() => finish(url), abort);
-  });
-}
+const covers = new Map();
 
 function NewsImage({ article }) {
-  const [failed, setFailed] = useState(false);
-  if (!article.image || failed)
+  const placeholder = useRef(null);
+  const [image, setImage] = useState(article.image || covers.get(article.url));
+  useEffect(() => {
+    if (!desktop || image !== undefined || !placeholder.current) return;
+    let active = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      void api("news_cover", { url: article.url })
+        .then((url) => {
+          if (!url) return;
+          if (covers.size >= 60) covers.delete(covers.keys().next().value);
+          covers.set(article.url, url);
+          if (active) setImage(url);
+        })
+        .catch(() => {}); // A missing cover should never hide a headline.
+    }, { rootMargin: "200px" });
+    observer.observe(placeholder.current);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [article.url, image]);
+
+  if (!image)
     return (
-      <div className="news-image-fallback" aria-hidden="true">
+      <div ref={placeholder} className="news-image-fallback" aria-hidden="true">
         <Newspaper size={28} />
       </div>
     );
   return (
     <div className="news-image">
       <img
-        src={article.image}
+        src={image}
         alt=""
+        loading="lazy"
         referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
+        onError={() => {
+          covers.delete(article.url);
+          setImage("");
+        }}
       />
     </div>
   );
@@ -140,28 +150,33 @@ export function News() {
     try {
       const next = await api("news", { force });
       if (request.signal.aborted) return;
-      const covers = new Map();
-      const articles = await Promise.all(
-        next.articles.map(async (article) => {
-          if (!article.image) return article;
-          if (!covers.has(article.image))
-            covers.set(article.image, preloadCover(article.image, request.signal));
-          return { ...article, image: await covers.get(article.image) };
-        }),
-      );
-      if (request.signal.aborted) return;
-      setResponse({ ...next, articles });
+      setResponse(next);
       if (next.warning) setError(next.warning);
     } catch (reason) {
       if (!request.signal.aborted)
         setError(String(reason).replace(/^Error: /, ""));
     } finally {
-      if (!request.signal.aborted) setBusy(false);
+      if (!request.signal.aborted) {
+        activeRequest.current = null;
+        setBusy(false);
+      }
     }
   }
   useEffect(() => {
+    if (!desktop) return;
     void load();
-    return () => activeRequest.current?.abort();
+    const refresh = () => {
+      if (!document.hidden && !activeRequest.current) void load();
+    };
+    const timer = window.setInterval(refresh, 15 * 60 * 1000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refresh);
+    return () => {
+      activeRequest.current?.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", refresh);
+    };
   }, []);
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -207,18 +222,21 @@ export function News() {
         ))}
       </div>
 
-      {busy ? (
+      {error && response.articles.length > 0 && (
+        <p className="news-inline-note" role="status">{error}</p>
+      )}
+      {busy && response.articles.length === 0 ? (
         <NewsLoading />
       ) : !featured ? (
         <Empty
-          title={error ? "新闻暂时无法获取" : "没有符合条件的新闻"}
-          detail={error || "试试其他分类或搜索词。"}
+          title={error && !response.articles.length ? "新闻暂时无法获取" : "没有符合条件的新闻"}
+          detail={response.articles.length ? "试试其他分类或搜索词。" : error}
         />
       ) : (
         <>
           <button className="news-feature" onClick={() => open(featured)}>
             <div className="news-feature-media">
-              <NewsImage key={featured.image} article={featured} />
+              <NewsImage key={featured.image || featured.url} article={featured} />
             </div>
             <div className="news-feature-copy">
               <span className="news-kicker">
@@ -244,7 +262,7 @@ export function News() {
                   onClick={() => open(article)}
                 >
                   <div className="news-card-media">
-                    <NewsImage key={article.image} article={article} />
+                    <NewsImage key={article.image || article.url} article={article} />
                   </div>
                   <div className="news-card-copy">
                     <span className="news-kicker">

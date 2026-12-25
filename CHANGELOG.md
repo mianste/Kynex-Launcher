@@ -1,3 +1,9 @@
+# v2.4.3
+
+- 更新了新功能，修复了bug。剥了个橘子，满手都是冬天的味道
+
+[下载 v2.4.3](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.4.3)
+
 # v2.4.2
 
 - 更新了新功能，修复了bug。喝了杯热可可，心情暖洋洋

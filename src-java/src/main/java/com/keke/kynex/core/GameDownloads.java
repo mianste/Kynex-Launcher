@@ -250,6 +250,10 @@ final class GameDownloads {
         }
     }
 
+    byte[] metadataBytes(String url, int limit) throws IOException {
+        return metadata(url, false, limit, () -> false, bytes -> bytes);
+    }
+
     String textFile(String url, long limit) throws IOException {
         return textFile(url, false, limit, () -> false);
     }

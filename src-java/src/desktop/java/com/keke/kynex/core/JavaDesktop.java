@@ -386,7 +386,7 @@ public final class JavaDesktop {
                                 "pixelmap_schematics", "schematic_preview", "schematic_catalog_preview",
                                 "schematic_appearance", "java", "check_update", "hotfix_check", "hotfix_install", "check_mod_updates" ->
                                 catalogRequests;
-                            case "icon", "wallpaper_engine_scan", "warm_loader_catalogs", "skin_texture", "resource_artwork", "map_world_covers",
+                            case "icon", "news_cover", "wallpaper_engine_scan", "warm_loader_catalogs", "skin_texture", "resource_artwork", "map_world_covers",
                                 "hydrate_pack_icons" -> iconRequests;
                             case "delete_resources", "import_resource", "import_resource_paths", "toggle_resource", "resource_move",
                                 "delete_instance", "list_instances", "game_directories", "list_accounts" -> fileOps;
@@ -617,6 +617,7 @@ public final class JavaDesktop {
             case "read_audio" -> LocalGameFiles.readAudio(payload);
             case "read_log" -> new JsonPrimitive(LocalGameFiles.readLog(payload));
             case "news" -> NewsArticles.list(dataRoot, downloads, LaunchManifest.is(payload.get("force"), true));
+            case "news_cover" -> new JsonPrimitive(NewsArticles.cover(downloads, required(payload, "url")));
             case "wallpaper_engine_scan" -> WallpaperLibrary.scanDefault();
             case "skin_export" -> new JsonPrimitive(TextureFiles.exportSkin(required(payload, "texture"), Path.of(required(payload, "path"))));
             case "skin_texture" -> new JsonPrimitive(skins.texture(payload));

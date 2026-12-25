@@ -24,7 +24,8 @@
 ## 官方新闻
 
 - 新闻内容来自 Minecraft.net 官方 RSS：https://www.minecraft.net/en-us/feeds/community-content/rss
-- Mojang Launcher 新闻 JSON 仅作为官方 RSS 不可用时的备用源：https://launchercontent.mojang.com/news.json
+- Mojang Launcher 新闻 JSON 仅作为官方 RSS 不可用时的备用源：https://launchercontent.mojang.com/v2/news.json
+- 缺少封面时读取 Minecraft.net 原文的公开分享图片。新闻与图片版权归 Mojang、Microsoft 及各自权利人所有，仅在运行时访问官方来源。
 
 ## MineRadio 与音乐平台
 
