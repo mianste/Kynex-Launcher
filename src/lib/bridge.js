@@ -110,6 +110,17 @@ export async function external(url) {
   if (desktop) await api("open_url", { url });
   else window.open(url, "_blank", "noopener,noreferrer");
 }
+export async function copyTextToClipboard(text) {
+  if (desktop) {
+    await api("clipboard_write_text", { text });
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    throw new Error("无法访问剪贴板，请重试");
+  }
+}
 export function readableSize(bytes) {
   return bytes < 1048576
     ? `${(bytes / 1024).toFixed(1)} KB`

@@ -21,10 +21,14 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.SWTError;
 import org.eclipse.swt.browser.Browser;
 import org.eclipse.swt.browser.BrowserFunction;
 import org.eclipse.swt.browser.LocationAdapter;
 import org.eclipse.swt.browser.LocationEvent;
+import org.eclipse.swt.dnd.Clipboard;
+import org.eclipse.swt.dnd.TextTransfer;
+import org.eclipse.swt.dnd.Transfer;
 import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
@@ -257,6 +261,10 @@ public final class JavaDesktop {
                         display.asyncExec(() -> reply(browser, frontend, request, WindowsGames::scan));
                     } else if ("dispatch".equals(command) && "toolbox_clipboard_text".equals(action)) {
                         display.asyncExec(() -> reply(browser, frontend, request, () -> readClipboardText(display)));
+                    } else if ("dispatch".equals(command) && "clipboard_write_text".equals(action)) {
+                        var details = object(payload.get("payload"));
+                        display.asyncExec(() -> reply(browser, frontend, request,
+                            () -> writeClipboardText(display, required(details, "text"))));
                     } else if ("dispatch".equals(command) && "toolbox_download_start".equals(action)) {
                         JsonObject details = object(payload.get("payload"));
                         serviceRequests.execute(() -> {
@@ -692,10 +700,22 @@ public final class JavaDesktop {
     }
 
     private static JsonPrimitive readClipboardText(Display display) {
-        var clipboard = new org.eclipse.swt.dnd.Clipboard(display);
+        var clipboard = new Clipboard(display);
         try {
-            Object contents = clipboard.getContents(org.eclipse.swt.dnd.TextTransfer.getInstance());
+            Object contents = clipboard.getContents(TextTransfer.getInstance());
             return new JsonPrimitive(contents instanceof String value ? value : "");
+        } finally {
+            clipboard.dispose();
+        }
+    }
+
+    private static JsonPrimitive writeClipboardText(Display display, String value) {
+        var clipboard = new Clipboard(display);
+        try {
+            clipboard.setContents(new Object[] {value}, new Transfer[] {TextTransfer.getInstance()});
+            return new JsonPrimitive(true);
+        } catch (SWTError error) {
+            throw new IllegalStateException("无法访问剪贴板，请重试", error);
         } finally {
             clipboard.dispose();
         }

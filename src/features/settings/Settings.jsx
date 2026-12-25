@@ -53,6 +53,7 @@ import { useSelectionMotion } from "../../lib/useSelectionMotion";
 import {
   api,
   assetUrl,
+  copyTextToClipboard,
   desktop,
   external,
   pickFile,
@@ -78,6 +79,7 @@ const LAUNCH_TOKENS = [
   ["{verindie}", "实际游戏目录"],
 ];
 const JVM_EXAMPLE = '-Dmy.gameDir="' + "$" + '{game_directory}"';
+const CONTACT_EMAIL = "kekekxl@kynexl.com.cn";
 
 function LaunchArgHelp() {
   const [copied, setCopied] = useState("");
@@ -1231,7 +1233,8 @@ export function Settings() {
               </Card>
             )}
           {show("关于") &&
-            (!q || "关于 版本 GitHub 爱发电 官网 哔哩哔哩".includes(q)) && (
+            (!q ||
+              `关于 版本 GitHub 爱发电 官网 哔哩哔哩 反馈邮箱 复制邮箱 ${CONTACT_EMAIL}`.includes(q)) && (
               <Card>
                 <div className="about-brand">
                   <div className="logo">K</div>
@@ -1274,6 +1277,18 @@ export function Settings() {
                     }
                   >
                     GitHub 仓库
+                  </Button>
+                  <Button
+                    title={CONTACT_EMAIL}
+                    onClick={() =>
+                      guarded(async () => {
+                        await copyTextToClipboard(CONTACT_EMAIL);
+                        s.notify("邮箱地址已复制");
+                      })
+                    }
+                  >
+                    <Copy size={14} />
+                    反馈邮箱
                   </Button>
                 </div>
               </Card>
