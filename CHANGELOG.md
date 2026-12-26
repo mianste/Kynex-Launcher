@@ -1,3 +1,9 @@
+# v2.4.7
+
+- 更新了新功能，修复了bug。刚烤好一炉面包，闻着就开心
+
+[下载 v2.4.7](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.4.7)
+
 # v2.4.6
 
 - 更新了新功能，修复了bug。跑酷掉进水里，顺手摸了条鱼，心情不错

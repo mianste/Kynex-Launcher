@@ -646,7 +646,7 @@ export function Download({ openDownloadTasks }) {
         ))}
       </div>
       <div className="download-layout">
-        <aside className="filters">
+        {!sites && <aside className="filters">
           {kind === "游戏本体" && (
             <>
               <h4>版本类型</h4>
@@ -708,9 +708,7 @@ export function Download({ openDownloadTasks }) {
                     ? `投影将保存到 ${target.name} 的投影文件夹`
                     : "选择一个 Java 实例后可保存投影。"
                   : kind === "地图"
-                    ? sites
-                      ? target ? `地图将导入 ${target.name} 的存档文件夹。` : "选择一个 Java 实例后才能导入地图。"
-                      : target
+                    ? target
                       ? `点安装后下载到 ${target.name} 的存档文件夹，已有存档不会被覆盖。`
                       : "选择一个 Java 实例后才能安装地图。"
                     : target
@@ -719,7 +717,7 @@ export function Download({ openDownloadTasks }) {
               </p>
             </>
           )}
-        </aside>
+        </aside>}
         <div className="download-main">
           {kind !== "投影" && error && (
             <div role="alert" className="notice error">

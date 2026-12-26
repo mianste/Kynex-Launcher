@@ -1,3 +1,6 @@
+.download-layout > .download-main:only-child {
+  grid-column: 1 / -1;
+}
 .download-main .source-tabs {
   flex-wrap: wrap;
 }
