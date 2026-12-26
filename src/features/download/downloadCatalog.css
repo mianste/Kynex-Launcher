@@ -1,3 +1,16 @@
+.download-main .source-tabs {
+  flex-wrap: wrap;
+}
+.community-maps > p {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 12px 0;
+}
+.community-maps .project-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
 .project-results {
   border-top: 1px solid var(--line);
 }

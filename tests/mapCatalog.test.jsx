@@ -2,7 +2,9 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { MapCatalog } from "../src/features/download/MapCatalog";
+import { CommunityMaps, MapImport } from "../src/features/download/CommunityMaps";
 import {
+  MAP_SITES,
   MAP_COPYRIGHT_BODY,
   mapActionLabel,
   mapFromPixelmap,
@@ -25,6 +27,19 @@ vi.mock("../src/store", () => ({
   ),
 }));
 describe("地图目录", () => {
+  it("按站点、语言或玩法筛选，预览只打开原站", () => {
+    const html = renderToStaticMarkup(<CommunityMaps query="中文 跑酷" />);
+    expect(html).toContain("UTCBBS");
+    expect(html).not.toContain("Minecraft Maps");
+    expect(html).toContain("打开原站");
+    expect(html).not.toContain("安装");
+    const sites = renderToStaticMarkup(<CommunityMaps query="" />);
+    for (const site of MAP_SITES) {
+      expect(sites).toContain(site.name);
+      expect(new URL(site.url).protocol).toBe("https:");
+    }
+    expect(renderToStaticMarkup(<MapImport target={{ id: "preview" }} />)).toContain("disabled");
+  });
   it("列出全部地图，并按接口标志区分可下载和不能直接下载", () => {
     const hosted = mapFromPixelmap({
       title: "曲香坊",

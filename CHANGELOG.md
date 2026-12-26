@@ -1,3 +1,9 @@
+# v2.4.6
+
+- 更新了新功能，修复了bug。跑酷掉进水里，顺手摸了条鱼，心情不错
+
+[下载 v2.4.6](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.4.6)
+
 # v2.4.5
 
 - 更新了新功能，修复了bug。晒了会儿太阳，整个人都暖和了

@@ -2,7 +2,7 @@
 
 Kynex 是一个给 Windows 用的 Minecraft Java 版启动器。可以在这里装游戏、下模组和整合包，也可以让不同版本各用各的游戏文件夹。
 
-[下载 Windows 安装器](https://github.com/mianste/Kynex-Launcher/releases/download/v2.4.5/Kynex.Launcher.v2.4.5.Setup.exe) · [看这版改了什么](CHANGELOG.md) · [下载 v2.4.5 公开源码](https://github.com/mianste/Kynex-Launcher/releases/download/v2.4.5/Kynex.Launcher.v2.4.5.Open.Source.zip) · [浏览源码](https://github.com/mianste/Kynex-Launcher) · [反馈问题](https://github.com/mianste/Kynex-Launcher/issues)
+[下载 Windows 安装器](https://github.com/mianste/Kynex-Launcher/releases/download/v2.4.6/Kynex.Launcher.v2.4.6.Setup.exe) · [看这版改了什么](CHANGELOG.md) · [下载 v2.4.6 公开源码](https://github.com/mianste/Kynex-Launcher/releases/download/v2.4.6/Kynex.Launcher.v2.4.6.Open.Source.zip) · [浏览源码](https://github.com/mianste/Kynex-Launcher) · [反馈问题](https://github.com/mianste/Kynex-Launcher/issues)
 
 ## 怎么装
 
@@ -18,17 +18,17 @@ Kynex 是一个给 Windows 用的 Minecraft Java 版启动器。可以在这里�
 - 在「设置 → 启动」自定义 JVM 参数与游戏参数，并支持常用优化预设一键添加。
 - 内置液态玻璃 / 亚克力外观、十套节日主题与自动节日切换，支持灵动岛节日装饰、动态背景与氛围特效。
 - 在「下载」里找 Modrinth 和 CurseForge 上的模组、整合包、资源包、数据包和光影。点「安装」就能在选版本时翻看作者上传的预览图。
-- 在「下载 → 地图」找像素茶艺和 CurseForge 的地图。有可安装文件时，可以直接安装到选中的实例。
+- 在「下载 → 地图」找像素茶艺和 CurseForge 的地图，也可以从「更多站点」打开社区地图站，下载后点「导入地图」添加到选中的实例。
 - 让不同版本各用各的文件夹，分开管理模组和存档。建好存档后，可以选中它安装数据包。
 - 管理微软账号、离线账号、皮肤和披风。
 - 首页保持简单的启动布局：左边账号，中间启动，右边音乐。v1.6.0 起不再提供自定义组件。
 - 在「下载 → 投影」找建筑。可以先旋转、缩放看看，再把投影文件存到选中的游戏版本。在「版本设置 → 投影文件管理」也能打开自己已有的投影文件。
 
-## 最新版本 v2.4.5
+## 最新版本 v2.4.6
 
-- 更新了新功能，修复了bug。晒了会儿太阳，整个人都暖和了
+- 更新了新功能，修复了bug。跑酷掉进水里，顺手摸了条鱼，心情不错
 
-源码下载请使用上方标明 v2.4.5 的公开源码包；历史版本发布页保留当时的源码。
+源码下载请使用上方标明 v2.4.6 的公开源码包；历史版本发布页保留当时的源码。
 
 ## 投影预览
 

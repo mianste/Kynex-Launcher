@@ -1,35 +1,37 @@
 export const MAP_COPYRIGHT_TITLE = "地图版权归原作者";
 export const MAP_COPYRIGHT_BODY =
   "下载或使用前，请查看并遵守作者许可及站点规则。未经授权，不得转载、二次分发、商用或删除署名。如果遇到侵权内容，请停止使用。阅读这段提示不能代替许可，也不能自动免除责任。";
-/** 已核实的地图站点。这些入口没有单张地图数据，不能当成已下载的地图。 */
+// 仅提供原站链接。作品和下载权限归各站点与作者，不采集页面、封面或分发文件。
 export const MAP_SITES = [
   {
-    id: "pixelmap",
-    name: "像素茶艺地图站",
-    url: "https://goto.pixelmap.cc/maps",
-    detail:
-      "这是像素茶艺的资源中心站点，不是某一张地图。单张地图、作者和预览在「像素茶艺」列表里；只有该站托管的压缩包才会显示下载并安装。",
+    id: "utcbbs", name: "UTCBBS", language: "中文",
+    url: "https://bbs.mcutc.cn/resources/categories/5/",
+    detail: "Java 版地图专区，收录城市建筑、冒险和跑酷地图。",
   },
   {
-    id: "curseforge",
-    name: "CurseForge 地图",
-    url: "https://www.curseforge.com/minecraft/worlds",
-    detail:
-      "这是 CurseForge 的 Minecraft 地图分类站点，不是某一张地图。桌面版通过官方 API 列出并下载该分类中的地图。",
+    id: "gamer", name: "巴哈姆特", language: "繁体中文",
+    url: "https://forum.gamer.com.tw/B.php?bsn=18673",
+    detail: "在 Minecraft 讨论区搜索「地圖」，查看作者发布的作品。",
   },
   {
-    id: "planetminecraft",
-    name: "Planet Minecraft",
+    id: "planetminecraft", name: "Planet Minecraft", language: "英文",
     url: "https://www.planetminecraft.com/projects/",
-    detail:
-      "这是 Planet Minecraft 的社区地图站点，不是某一张地图。没有接入可核验的单张地图下载接口。按钮只会打开原站，不会开始下载或安装。",
+    detail: "建筑与地形作品。请选择 Java 版世界存档，部分作品只提供投影。",
   },
   {
-    id: "minecraftmaps",
-    name: "Minecraft Maps",
+    id: "minecraftmaps", name: "Minecraft Maps", language: "英文",
     url: "https://www.minecraftmaps.com/",
-    detail:
-      "这是 Minecraft Maps 地图站点，不是某一张地图。没有接入可核验的单张地图下载接口。按钮只会打开原站，不会开始下载或安装。",
+    detail: "按玩法寻找冒险、跑酷、恐怖和解谜地图。",
+  },
+  {
+    id: "ctm", name: "CTM Map Repository", language: "英文",
+    url: "https://www.ctmrepository.com/browse.php",
+    detail: "探索地牢、收集目标方块，完成纪念碑挑战。",
+  },
+  {
+    id: "mcforum", name: "Minecraft Forum", language: "英文",
+    url: "https://www.minecraftforum.net/forums/mapping-and-modding-java-edition/maps",
+    detail: "Java 版经典地图与作者原帖，游玩前请核对游戏版本。",
   },
 ];
 const PIXELMAP_SEARCH = "https://goto.pixelmap.cc/api/open/v1/maps/search";

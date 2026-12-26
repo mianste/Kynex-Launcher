@@ -10,6 +10,7 @@ import {
   Flame,
   Boxes,
   Layers3,
+  Globe,
 } from "lucide-react";
 import {
   Button,
@@ -34,6 +35,7 @@ import { CatalogLoading } from "./CatalogLoading";
 import { loadFirstVersionPage, preferredVersion, requirementsCatalog, requirementsQuery, versionCatalog, versionQuery } from "./versionCatalog";
 import { SchematicCatalog } from "./SchematicCatalog";
 import { CopyrightNotice } from "./CopyrightNotice";
+import { CommunityMaps, MapImport } from "./CommunityMaps";
 import "./downloadCatalog.css";
 const categories = [
   "游戏本体",
@@ -180,7 +182,9 @@ export function Download({ openDownloadTasks }) {
     SeenCopyright("");
     if (next === "投影") setSchematicsVisited(true);
   }
-  const projectKind = projectKinds[kind]?.type;
+  const sites = kind === "地图" && source === "sites";
+  const projectKind = sites ? undefined : projectKinds[kind]?.type;
+  const siteQuery = saved?.siteQuery ?? "";
   const payload = useMemo(() => ({
     kind: projectKind,
     query: q.trim(),
@@ -602,25 +606,26 @@ export function Download({ openDownloadTasks }) {
         <h1>下载</h1>
         <div className="actions">
           <SearchInput
-            value={q}
-            onChange={(value) => setCriteria({ q: value })}
+            value={sites ? siteQuery : q}
+            onChange={(value) => setCriteria(sites ? { siteQuery: value } : { q: value })}
             placeholder={
               kind === "模组"
                 ? "搜索模组，支持中文 / English"
                 : kind === "投影"
                   ? "搜索投影"
                   : kind === "地图"
-                    ? "搜索地图"
+                    ? sites ? "筛选站点、语言或玩法" : "搜索地图"
                     : "搜索游戏版本或资源"
             }
           />
+          {kind === "地图" && <MapImport target={target} />}
           {kind !== "投影" && kind !== "地图" && (
             <Button onClick={() => guarded(importPack)}>
               <PackagePlus size={15} />
               导入整合包
             </Button>
           )}
-          {kind !== "投影" && (
+          {kind !== "投影" && !sites && (
             <Button
               onClick={() =>
                 projectKinds[kind] ? RetrySearch((n) => n + 1) : refresh(true)
@@ -703,7 +708,9 @@ export function Download({ openDownloadTasks }) {
                     ? `投影将保存到 ${target.name} 的投影文件夹`
                     : "选择一个 Java 实例后可保存投影。"
                   : kind === "地图"
-                    ? target
+                    ? sites
+                      ? target ? `地图将导入 ${target.name} 的存档文件夹。` : "选择一个 Java 实例后才能导入地图。"
+                      : target
                       ? `点安装后下载到 ${target.name} 的存档文件夹，已有存档不会被覆盖。`
                       : "选择一个 Java 实例后才能安装地图。"
                     : target
@@ -828,7 +835,7 @@ export function Download({ openDownloadTasks }) {
             />
           ) : (
             <>
-              <div className="resource-filters" aria-label="资源筛选">
+              {!sites && <div className="resource-filters" aria-label="资源筛选">
                 <label>
                   <span>游戏版本</span>
                   <ChoiceSelect
@@ -874,7 +881,7 @@ export function Download({ openDownloadTasks }) {
                     />
                   </label>
                 )}
-              </div>
+              </div>}
               <div className="source-tabs" role="tablist" aria-label="资源来源">
                 <button
                   role="tab"
@@ -909,7 +916,14 @@ export function Download({ openDownloadTasks }) {
                   <Flame size={15} />
                   CurseForge
                 </button>
+                {kind === "地图" && (
+                  <button role="tab" aria-selected={sites} className={sites ? "on" : ""}
+                    onClick={() => setCriteria({ source: "sites" })}>
+                    <Globe size={15} />更多站点
+                  </button>
+                )}
               </div>
+              {sites ? <CommunityMaps query={siteQuery} /> : <>
               {projects.length ? (
                 <div
                   className="project-results"
@@ -1039,6 +1053,7 @@ export function Download({ openDownloadTasks }) {
                     </div>
                   </div>
                 )}
+              </>}
             </>
               )}
             </div>
