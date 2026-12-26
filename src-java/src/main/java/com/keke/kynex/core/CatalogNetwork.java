@@ -4,14 +4,20 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLException;
 
@@ -26,6 +32,7 @@ final class CatalogNetwork {
         "oss.pixelmap.cc", "images.weserv.nl", "wsrv.nl", "mod.mcimirror.top");
     private final Transfer transfer;
     private final boolean platformFallback;
+    private final Transfer systemHttps;
     private final Map<String, VersionData> versions = new java.util.LinkedHashMap<>();
     private record VersionData(JsonObject value, long expires) {}
 
@@ -34,8 +41,21 @@ final class CatalogNetwork {
         byte[] fetch(URI uri, int timeout, int limit, boolean image, String key) throws IOException;
     }
 
-    CatalogNetwork() { this.transfer = CatalogNetwork::receive; this.platformFallback = true; }
-    CatalogNetwork(Transfer transfer) { this.transfer = transfer; this.platformFallback = false; }
+    CatalogNetwork() {
+        this.transfer = CatalogNetwork::receive;
+        this.platformFallback = true;
+        this.systemHttps = System.getProperty("os.name", "").startsWith("Windows")
+            ? (url, timeout, limit, image, key) -> WindowsHttps.read(url, timeout, limit)
+            : null;
+    }
+
+    CatalogNetwork(Transfer transfer) { this(transfer, null); }
+
+    CatalogNetwork(Transfer transfer, Transfer systemHttps) {
+        this.transfer = transfer;
+        this.platformFallback = false;
+        this.systemHttps = systemHttps;
+    }
 
     synchronized void rememberVersion(String source, String id, JsonObject value) {
         if (id.isEmpty()) return;
@@ -52,28 +72,50 @@ final class CatalogNetwork {
 
     JsonElement interactiveModrinth(String url, boolean retry) throws IOException, InterruptedException {
         int timeout = retry ? SEARCH_RETRY_TIMEOUT : SEARCH_TIMEOUT;
-        if (!platformFallback || !System.getProperty("os.name", "").startsWith("Windows")) return json(url, "", timeout);
-        URI address = uri(url, API_HOSTS);
-        int limit = (int) GameDownloads.DOCUMENT_LIMIT;
-        var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
-        var completion = new java.util.concurrent.ExecutorCompletionService<JsonElement>(pool);
+        return publicJson(uri(url, API_HOSTS), timeout, "Modrinth");
+    }
+
+    JsonElement pixelmapJson(String url, boolean interactive, boolean retry) throws IOException {
+        URI address = uri(url, Set.of("goto.pixelmap.cc"));
+        int timeout = interactive ? (retry ? SEARCH_RETRY_TIMEOUT : SEARCH_TIMEOUT) : REQUEST_TIMEOUT;
         try {
-            completion.submit(() -> parse(transfer.fetch(address, timeout, limit, false, "")));
+            return publicJson(address, timeout, "像素茶艺");
+        } catch (InterruptedException cancelled) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("像素茶艺请求已取消");
+        }
+    }
+
+    // Both transports verify HTTPS. Start the system client early enough that a
+    // stalled Java handshake cannot exhaust the time available for recovery.
+    private JsonElement publicJson(URI address, int timeout, String source) throws IOException, InterruptedException {
+        int limit = (int) GameDownloads.DOCUMENT_LIMIT;
+        if (systemHttps == null) return json(address.toString(), "", timeout);
+        var pool = Executors.newVirtualThreadPerTaskExecutor();
+        var completion = new ExecutorCompletionService<JsonElement>(pool);
+        try {
+            var javaRequest = completion.submit(() -> parse(transfer.fetch(address, timeout, limit, false, "")));
             completion.submit(() -> {
                 Thread.sleep(350);
-                return parse(WindowsHttps.read(address, timeout, limit));
+                return parse(systemHttps.fetch(address, timeout, limit, false, ""));
             });
-            IOException error = new IOException("获取 Modrinth 数据超时，请重试");
-            long deadline = System.nanoTime() + java.time.Duration.ofMillis(timeout + 1000).toNanos();
+            IOException primary = null;
+            IOException secondary = null;
+            long deadline = System.nanoTime() + Duration.ofMillis(timeout + 1000).toNanos();
             for (int i = 0; i < 2; i++) {
-                var done = completion.poll(Math.max(0, deadline - System.nanoTime()), java.util.concurrent.TimeUnit.NANOSECONDS);
+                var done = completion.poll(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
                 if (done == null) break;
                 try { return done.get(); }
-                catch (java.util.concurrent.ExecutionException failed) {
+                catch (ExecutionException failed) {
                     if (failed.getCause() instanceof GameDownloads.HttpError http && http.status < 500) throw http;
-                    if (failed.getCause() instanceof IOException io) error.addSuppressed(io);
+                    if (failed.getCause() instanceof IOException io) {
+                        if (done == javaRequest) primary = io;
+                        else secondary = io;
+                    }
                 }
             }
+            IOException error = primary != null ? primary : new SocketTimeoutException("等待 " + source + " 响应超时");
+            if (secondary != null && secondary != error) error.addSuppressed(secondary);
             throw error;
         } finally { pool.shutdownNow(); }
     }

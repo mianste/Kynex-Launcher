@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.net.ssl.SSLHandshakeException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,6 +16,35 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class ResourceMigrationTest {
+    @Test
+    void pixelmapSearchAndDetailsRecoverFromJavaHandshakeFailure(@TempDir Path root) throws Exception {
+        var fallbackCalls = new AtomicInteger();
+        var network = new CatalogNetwork((url, timeout, limit, image, key) -> {
+            throw new SSLHandshakeException("test handshake failure");
+        }, (url, timeout, limit, image, key) -> {
+            assertEquals("goto.pixelmap.cc", url.getHost());
+            assertTrue(key.isEmpty());
+            fallbackCalls.incrementAndGet();
+            if (url.getPath().endsWith("/search")) {
+                assertTrue(url.getQuery().contains("version=26.4.1"));
+                return bytes("""
+                    {"total":1,"items":[{"slug":"example","title":"示例地图","download_allowed":true}]}
+                    """);
+            }
+            assertTrue(url.getPath().endsWith("/query/example"));
+            return bytes("{\"title\":\"示例地图\"}");
+        });
+        var query = new JsonObject();
+        query.addProperty("game", "26.4.1");
+        query.addProperty("interactive", true);
+        var catalog = new ResourceCatalog(network);
+        var results = catalog.mapSearch(root.toRealPath(), query);
+        assertEquals("示例地图", results.getAsJsonArray("hits").get(0).getAsJsonObject().get("title").getAsString());
+        assertEquals("示例地图", new ResourceVersions(network, catalog).pixelmapDetail(root.toRealPath(), query, "example")
+            .get("title").getAsString());
+        assertEquals(2, fallbackCalls.get());
+    }
+
     @Test
     void reportsTheProviderFailureWhileKeepingTheLastSuccessfulPage(@TempDir Path root) throws Exception {
         var networkCalls = new AtomicInteger();

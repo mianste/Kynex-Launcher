@@ -321,7 +321,7 @@ final class ResourceVersions {
     JsonObject pixelmapDetail(Path root, JsonObject request, String slug) throws IOException, InterruptedException {
         if (!slug.matches("[A-Za-z0-9_-]{1,120}")) throw new IOException("像素茶艺地图标识无效");
         String url = PIXELMAP + slug;
-        return object(cached(root, url, request, () -> network.json(url, "")).payload());
+        return object(cached(root, url, request, () -> network.pixelmapJson(url, false, false)).payload());
     }
 
     private static JsonElement unavailable(boolean paged, String message) {

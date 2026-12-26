@@ -324,7 +324,7 @@ final class ResourceCatalog {
         var parameters = new LinkedHashMap<>(Map.of("page", Integer.toString(page + 1), "limit", "20", "sort", "trend"));
         if (!query.isEmpty()) parameters.put("keyword", prefix(query, 80));
         if (!game.isEmpty()) parameters.put("version", prefix(game, 32));
-        var reply = object(readSearch(CatalogNetwork.url(PIXELMAP + "/search", parameters), "", interactive, retry));
+        var reply = object(network.pixelmapJson(CatalogNetwork.url(PIXELMAP + "/search", parameters), interactive, retry));
         var hits = new JsonArray();
         for (var item : requireRows(reply, "items", "像素茶艺")) {
             var row = object(item);

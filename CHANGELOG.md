@@ -1,3 +1,9 @@
+# v2.4.5
+
+- 更新了新功能，修复了bug。晒了会儿太阳，整个人都暖和了
+
+[下载 v2.4.5](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.4.5)
+
 # v2.4.4
 
 - 更新了新功能，修复了bug。泡了杯茉莉花茶，闻着就放松了
