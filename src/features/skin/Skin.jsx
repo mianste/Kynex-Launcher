@@ -24,6 +24,7 @@ import { SkinSprite } from "./SkinSprite";
 import { SkinImport } from "./SkinImport";
 import { useWardrobe } from "./useWardrobe";
 import { decodeCape } from "./cape";
+import { capeDisplayName } from "./capeNames";
 import { cachedCape, loadCape, loadTexture } from "./textureCache";
 import { sameAppearance } from "./wardrobeState";
 export { defaultSkin } from "./textures";
@@ -424,7 +425,10 @@ export function Skin() {
             </button>
           </footer>
         </div>
-        <aside className="wardrobe-inspector">
+        <aside
+          className="wardrobe-inspector"
+          data-glass-skip={official && section === "披风" ? "" : undefined}
+        >
           <div className="wardrobe-current">
             <span className="wardrobe-eyebrow">
               {w.dirty ? "预览中 · 尚未应用" : "当前皮肤"}
@@ -494,7 +498,7 @@ export function Skin() {
                       <option value="">不佩戴披风</option>
                       {(w.account?.capes || []).map((cape) => (
                         <option key={cape.id} value={cape.id}>
-                          {cape.name}
+                          {capeDisplayName(cape.name)}
                         </option>
                       ))}
                     </ChoiceSelect>

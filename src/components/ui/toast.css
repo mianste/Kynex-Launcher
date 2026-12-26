@@ -1,0 +1,106 @@
+/* Use the same lower-left slot for task completions and regular feedback. */
+.toast {
+  position: absolute;
+  left: min(22px, 4vw);
+  bottom: 54px;
+  width: max-content;
+  max-width: min(540px, 92%);
+  border-radius: 23px;
+  transform-origin: 20px center;
+}
+.toast-island {
+  --mark: var(--toast-info);
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 15px 6px 7px;
+  border: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 1px 1px var(--liquid-line),
+    inset 0 -1px 1px var(--glass-highlight);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.55;
+  text-align: left;
+}
+/* Keep background text unreadable while the first glass frame is pending. */
+.app .toast-island:not([data-glass-ready]) {
+  backdrop-filter: blur(10px) !important;
+}
+.toast-content {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.toast-mark {
+  --fixed-ink: var(--mark);
+  display: grid;
+  place-items: center;
+  flex: 0 0 23px;
+  height: 23px;
+  border-radius: 50%;
+  color: var(--mark);
+  background: var(--liquid-fill);
+}
+[data-tone="success"] .toast-mark {
+  --mark: var(--toast-success);
+}
+[data-tone="error"] .toast-mark {
+  --mark: var(--toast-error);
+}
+.toast-message {
+  min-width: 0;
+  max-height: 40vh;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.toast-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 65%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--liquid-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: island-expand 360ms var(--motion-emphasized) backwards;
+  }
+  .toast-content {
+    animation: island-reveal 200ms var(--motion-standard) 65ms backwards;
+  }
+  .toast-presence.is-exiting .toast {
+    animation: island-shrink 155ms ease-in both;
+  }
+}
+@keyframes island-expand {
+  from {
+    clip-path: inset(5px calc(100% - 32px) 5px 0 round 24px);
+    transform: translateY(7px) scale(0.88);
+    opacity: 0;
+  }
+  75% {
+    transform: scale(1.018);
+  }
+  to {
+    clip-path: inset(-32px round 24px);
+  }
+}
+@keyframes island-reveal {
+  from {
+    opacity: 0;
+    transform: translateX(-5px);
+  }
+}
+@keyframes island-shrink {
+  to {
+    clip-path: inset(5px calc(100% - 32px) 5px 0 round 24px);
+    transform: scale(0.94);
+    opacity: 0;
+  }
+}

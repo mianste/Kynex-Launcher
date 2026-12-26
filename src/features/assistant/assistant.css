@@ -566,14 +566,6 @@
 .assistant-answer ol {
   list-style: decimal;
 }
-/* Background update status must never sit on the assistant orb or its guided-tour target. */
-.app:has(> .assistant-panel) .release-checking,
-.app:has(> .onboarding-tour) .release-checking {
-  display: none;
-}
-.app .release-checking {
-  right: 96px;
-}
 /* Chat answers use one structured reading surface; whitespace in JSX must not
    become extra blank rows around the rendered Markdown blocks. */
 .app .assistant-message.assistant {

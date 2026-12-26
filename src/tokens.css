@@ -136,6 +136,9 @@
   --control-reflection: rgb(255 255 255 / 24%);
   --glass-demo-base: #121315;
   --liquid-tint: #282828;
+  --toast-success: #81efbb;
+  --toast-error: #ffaba8;
+  --toast-info: #9ddcff;
   --liquid-fill: color-mix(in srgb, var(--liquid-tint) 38%, transparent);
   --liquid-ink: #fff;
   --liquid-muted: rgb(255 255 255 / 90%);

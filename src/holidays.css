@@ -758,9 +758,6 @@
 :root[data-holiday] .app .badge {
   border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
 }
-:root[data-holiday] .app .toast {
-  border: 1px solid color-mix(in srgb, var(--holiday-gold) 44%, var(--accent));
-}
 :root[data-holiday] .app progress::-webkit-progress-value {
   background: linear-gradient(90deg, var(--accent), var(--holiday-gold));
 }

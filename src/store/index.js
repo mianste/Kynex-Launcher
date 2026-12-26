@@ -107,6 +107,8 @@ export const useStore = create()(
       task: null,
       tasks: {},
       message: "",
+      messageId: 0,
+      checkingUpdate: false,
       completions: [],
       addCompletions: (items) =>
         set(({ completions }) => ({ completions: [...completions, ...items] })),
@@ -124,7 +126,7 @@ export const useStore = create()(
         location.hash = page;
         set({ page });
       },
-      notify: (message) => set({ message }),
+      notify: (message) => set((s) => ({ message, messageId: s.messageId + 1 })),
       show: (kind, data) => set({ modal: { kind, data } }),
       hide: () => set({ modal: null }),
       refresh: async () => {

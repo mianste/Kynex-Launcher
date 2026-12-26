@@ -1,3 +1,9 @@
+# v2.4.4
+
+- 更新了新功能，修复了bug。泡了杯茉莉花茶，闻着就放松了
+
+[下载 v2.4.4](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.4.4)
+
 # v2.4.3
 
 - 更新了新功能，修复了bug。剥了个橘子，满手都是冬天的味道

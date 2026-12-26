@@ -14,7 +14,7 @@ import "../focus-feedback.css";
 import "../appearance-transition.css";
 import "../liquid-controls.css";
 import { DownloadTasks } from "../features/download/DownloadTasks";
-import { DownloadCompletions } from "../features/download/DownloadCompletions";
+import { Toast } from "../components/ui/Toast";
 import { progressBuffer } from "../lib/progressBuffer";
 import { useModUpdateState } from "../lib/modUpdateState";
 import { RELEASE } from "../lib/release";
@@ -97,7 +97,6 @@ import { Modals } from "./Modals";
 import { KxlMark } from "./Splash";
 import {
   Button,
-  Toast,
   ProgressBar,
   Badge,
   Card,
@@ -223,18 +222,6 @@ function AppTaskbar({ activeHoliday, openDownloads, importPack }) {
         KXL {RELEASE.displayVersion}
       </button>
     </footer>
-  );
-}
-
-function AppCompletions() {
-  const { completions, dismissCompletion } = useStore(
-    useShallow((state) => ({
-      completions: state.completions,
-      dismissCompletion: state.dismissCompletion,
-    })),
-  );
-  return (
-    <DownloadCompletions items={completions} dismiss={dismissCompletion} />
   );
 }
 
@@ -957,10 +944,9 @@ export function App({ splash, ready, setReady }) {
           <Suspense fallback={null}>
             <Assistant ready={ready && !splash} />
           </Suspense>
+          <Toast />
         </MovingWallpaper.Provider>
       </GlassSceneVisible.Provider>
-      <Toast />
-      <AppCompletions />
       <ReleaseNotices ready={ready && !splash} />
       <HotfixStartup ready={ready && !splash} />
       </main>

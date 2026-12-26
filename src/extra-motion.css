@@ -26,9 +26,6 @@
 
 
   /* Status icons acknowledge the result rather than moving the whole panel. */
-  .app .toast > svg {
-    animation: kxl-extra-mark 320ms var(--motion-spring) 40ms backwards;
-  }
   .app :is(.ai-connection-result, .agent-status) > svg:not(.spin) {
     animation: kxl-extra-mark 300ms var(--motion-spring);
   }
@@ -738,9 +735,6 @@
   .app .assistant-message:not(.user):last-child {
     animation: kxl-msg-left 260ms var(--motion-spring) backwards;
   }
-  .app .download-completion-island {
-    animation: kxl-island-pop 340ms var(--motion-spring) both;
-  }
   .app .drop-overlay {
     animation: kxl-overlay-bloom 200ms var(--motion-ease) both;
   }
@@ -883,20 +877,6 @@
     transform: none;
   }
 }
-@keyframes kxl-island-pop {
-  0% {
-    opacity: 0;
-    transform: translateY(14px) scale(0.9);
-  }
-  70% {
-    opacity: 1;
-    transform: translateY(-2px) scale(1.03);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
 @keyframes kxl-drop-float {
   0%,
   100% {
@@ -968,14 +948,9 @@
     animation: kxl-bar-unfold 280ms var(--motion-emphasized) both;
   }
 
-  /* Smooth non-hopping glide for text badges, toasts & completion islands. */
   .app .badge,
   .app .release-update-chip {
     animation: kxl-soft-fade-in 240ms var(--motion-emphasized) backwards;
-  }
-  .app .toast,
-  .app .download-completion-island {
-    animation: kxl-depth-reveal 260ms var(--motion-emphasized) both;
   }
   /* Selective Jump / Hop kept ONLY on pure icon/graphic elements (never text). */
   .app :is(.empty-icon, .empty > svg, .empty-state > svg) {
@@ -1148,40 +1123,6 @@
   }
   80% {
     transform: translateY(1px) scale(0.97);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes kxl-toast-hop {
-  0% {
-    opacity: 0;
-    transform: translateY(18px) scale(0.9);
-  }
-  55% {
-    opacity: 1;
-    transform: translateY(-5px) scale(1.025);
-  }
-  80% {
-    transform: translateY(1.5px) scale(0.992);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes kxl-island-hop {
-  0% {
-    opacity: 0;
-    transform: translateY(20px) scale(0.86);
-  }
-  52% {
-    opacity: 1;
-    transform: translateY(-6px) scale(1.04);
-  }
-  78% {
-    transform: translateY(2px) scale(0.985);
   }
   100% {
     opacity: 1;

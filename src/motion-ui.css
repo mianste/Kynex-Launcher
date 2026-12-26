@@ -319,28 +319,6 @@
   }
 }
 
-.app .toast {
-  animation: kxl-toast-spring var(--motion-normal) var(--motion-spring)
-    backwards;
-}
-.app .is-exiting .toast,
-.app .toast-presence.is-exiting .toast {
-  animation: kxl-toast-out var(--motion-exit) var(--motion-standard) both;
-}
-@keyframes kxl-toast-spring {
-  from {
-    transform: translateY(10px) scale(0.96);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes kxl-toast-out {
-  to {
-    transform: translateY(6px) scale(0.97);
-    opacity: 0;
-  }
-}
 
 /* Update status floats in instead of popping. */
 .release-update-panel {
@@ -366,41 +344,6 @@
   }
 }
 
-/* Keep the existing glass look, but frost what is behind it so page text
-   never shows through the message. */
-.app .toast,
-.app .download-completion-island,
-.app .release-checking {
-  backdrop-filter: blur(24px) saturate(130%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(130%) !important;
-}
-.app .toast {
-  width: max-content;
-  max-width: min(700px, calc(100% - 32px));
-}
-.app .toast-message {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.app .download-completion-island {
-  min-width: 0;
-  max-width: min(360px, 100%);
-}
-.app .download-completion-island strong {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.app .download-completion-island .download-completion-name {
-  flex: 1;
-}
-@media (max-width: 560px) {
-  .app .toast {
-    bottom: 112px;
-  }
-}
 
 /* Footer actions keep the same quiet feedback as the rest of the chrome. */
 .app .taskbar button {

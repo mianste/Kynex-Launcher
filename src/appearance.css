@@ -17,7 +17,7 @@
   .wardrobe-stage-wrap, .wardrobe-camera, .wardrobe-front-back button,
   .wardrobe-drop-overlay, .skin-import-panel, .skin-import-zone,
   .download-task-card, .resource-selection-bar, .single-version,
-  .version-options > button, .install-addon, .notice, .toast
+  .version-options > button, .install-addon, .notice
 ) {
   background: var(--glass);
   backdrop-filter: blur(var(--ui-blur));

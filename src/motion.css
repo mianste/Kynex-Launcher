@@ -116,12 +116,10 @@ button:not(:disabled):active {
   pointer-events: none;
   z-index: 80;
 }
-.motion-presence .overlay,
-.motion-presence .toast {
+.motion-presence .overlay {
   pointer-events: auto;
 }
-.motion-presence.is-exiting .overlay,
-.motion-presence.is-exiting .toast {
+.motion-presence.is-exiting .overlay {
   pointer-events: none;
 }
 .overlay {
@@ -142,12 +140,6 @@ button:not(:disabled):active {
 }
 .toast-presence {
   z-index: 120;
-}
-.toast {
-  animation: fluent-toast-in var(--motion-normal) var(--motion-fluent) both;
-}
-.is-exiting .toast {
-  animation: fluent-fade-out var(--motion-exit) ease-in both;
 }
 .disclosure-toggle {
   display: flex;
@@ -344,16 +336,6 @@ button:not(:disabled):active {
   }
   to {
     opacity: 0;
-  }
-}
-@keyframes fluent-toast-in {
-  from {
-    opacity: 0;
-    translate: 0 8px;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

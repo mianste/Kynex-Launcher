@@ -2118,28 +2118,6 @@ input[type="checkbox"] {
   display: flex;
   gap: 10px;
 }
-.toast {
-  position: absolute;
-  z-index: 120;
-  bottom: 60px;
-  left: 50%;
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: min(700px, 90%);
-  padding: 13px 20px;
-  background: var(--glass);
-  border: 1px solid var(--accent-mid);
-  border-radius: 12px;
-  font-size: 12px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-  animation: page-in 180ms;
-}
-.toast svg {
-  color: var(--cyan);
-}
 .drop-overlay {
   position: absolute;
   inset: 15px;
@@ -4399,7 +4377,6 @@ body {
 }
 .instance-select-menu,
 .modal,
-.toast,
 .drop-overlay {
   border-color: var(--glass-edge);
   background: var(--glass-thick);
@@ -4410,9 +4387,6 @@ body {
 }
 .modal {
   border-radius: 26px 26px 14px 26px;
-}
-.toast {
-  border-radius: 16px 16px 9px 16px;
 }
 .notice {
   border-radius: 4px 12px 12px 4px;
@@ -4895,7 +4869,6 @@ body {
   .instance-card,
   .resource-row,
   .modal,
-  .toast,
   .music-compact,
   .music-panel,
   .music-sidebar,
@@ -5185,13 +5158,11 @@ body {
 /* The page disables backdrop blur globally for performance; this small
    status card brings it back so page text behind reads as frosted glass. */
 .app .release-update-panel,
-.app .release-update-chip,
-.app .release-checking {
+.app .release-update-chip {
   backdrop-filter:blur(24px) saturate(135%) !important;
   -webkit-backdrop-filter:blur(24px) saturate(135%) !important;
 }
 .release-error { color:var(--red); font-size:12px; margin-top:16px; }
-.release-checking { position:absolute; bottom:108px; right:24px; display:flex; align-items:center; gap:8px; z-index:20; padding:10px 16px; border-radius:20px; background:color-mix(in srgb, var(--surface) max(30%, var(--ui-alpha)), transparent); color:var(--text2); font-size:12px; }
 .about-links { display:flex; flex-wrap:wrap; gap:12px; margin-top:24px; }
 
 .download-tasks{position:relative}.download-tasks>div{position:absolute;bottom:28px;left:0;min-width:320px;background: var(--glass);border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:0 12px 36px #0003}.download-tasks section{display:flex;justify-content:space-between;gap:18px;padding:8px}

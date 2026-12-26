@@ -14,9 +14,9 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { X, Search, LoaderCircle, Check } from "lucide-react";
+import { X, Search, LoaderCircle } from "lucide-react";
 import { useStore } from "../../store";
-import { MotionExitContext, MotionPresence } from "./Motion";
+import { MotionExitContext } from "./Motion";
 export function Button({ children, primary = false, busy = false, ...props }) {
   return (
     <button
@@ -416,29 +416,6 @@ export function Modal({
       </div>
     </div>,
     document.querySelector(".app") ?? document.body,
-  );
-}
-export function Toast() {
-  const msg = useStore((s) => s.message);
-  useEffect(() => {
-    if (msg) {
-      const t = setTimeout(() => useStore.setState({ message: "" }), 5000);
-      return () => clearTimeout(t);
-    }
-  }, [msg]);
-  return (
-    <MotionPresence toast>
-      {msg ? (
-        <div
-          role="status"
-          className="toast"
-          onClick={() => useStore.setState({ message: "" })}
-        >
-          <Check size={16} />
-          <span className="toast-message">{msg}</span>
-        </div>
-      ) : null}
-    </MotionPresence>
   );
 }
 export function ProgressBar({ done, total, active = true }) {

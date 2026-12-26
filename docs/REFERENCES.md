@@ -1,5 +1,10 @@
 # 参考来源与署名
 
+## 正版披风显示名
+
+- 中文 Minecraft Wiki 贡献者的[披风](https://zh.minecraft.wiki/w/披风)和[月光小径](https://zh.minecraft.wiki/w/Minecraft_Experience%3A_Moonlight_Trail)条目（[CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)），用于核对中文术语。
+- [MCProfiles 正版披风目录](https://mcprofiles.me/capes/official)用于交叉核对英文别名，未引入其素材或数据库。未列出中文名的款式采用本项目暂译。映射见 `src/features/skin/capeNames.js`。
+
 ## 启动动画检索
 
 - Tauri 官方 splashscreen 例子：https://github.com/tauri-apps/tauri/tree/dev/examples/splashscreen

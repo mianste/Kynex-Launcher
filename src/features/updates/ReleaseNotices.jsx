@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDownToLine, Check, FileText, RefreshCw, X } from "lucide-react";
+import { ArrowDownToLine, Check, FileText, X } from "lucide-react";
 import { Button, Modal, ProgressBar } from "../../components/ui";
 import { api, desktop } from "../../lib/bridge";
 import {
@@ -16,7 +16,7 @@ export function ReleaseNotices({ ready }) {
   const [guideScope, setGuideScope] = useState("all");
   const [log, setLog] = useState(false);
   const [update, setUpdate] = useState(null);
-  const [checking, setChecking] = useState(false);
+  const checking = useStore((state) => state.checkingUpdate);
   const [installing, setInstalling] = useState(false);
   const [progressHidden, setProgressHidden] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +48,7 @@ export function ReleaseNotices({ ready }) {
       }
       if (inFlight.current) return;
       inFlight.current = true;
-      setChecking(true);
+      useStore.setState({ checkingUpdate: true });
       try {
         const result = await api("check_update");
         if (result.status === "available" && result.update) {
@@ -72,7 +72,7 @@ export function ReleaseNotices({ ready }) {
       } catch {
         if (manual) useStore.getState().notify("检查更新失败，请稍后重试");
       } finally {
-        setChecking(false);
+        useStore.setState({ checkingUpdate: false });
         inFlight.current = false;
       }
     },
@@ -267,12 +267,6 @@ export function ReleaseNotices({ ready }) {
           scope={guideScope}
           close={() => setGuide(false)}
         />
-      )}
-      {checking && (
-        <span className="release-checking" role="status" data-fixed-ink>
-          <RefreshCw size={13} className="spin" />
-          正在检查更新
-        </span>
       )}
       {!showUpdate && !modal && log && (
         <Modal
