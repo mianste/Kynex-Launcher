@@ -418,6 +418,24 @@ final class LocalResources {
         JsonFiles.atomicWrite(path, (String.join(newline, lines) + newline).getBytes(StandardCharsets.UTF_8));
     }
 
+    static boolean hasMod(Path mods, Set<String> ids) throws IOException {
+        if (!Files.isDirectory(mods, LinkOption.NOFOLLOW_LINKS)) return false;
+        try (var files = Files.list(mods)) {
+            // Respect deliberately disabled copies too, even if the JAR was renamed.
+            return files.filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
+                .filter(file -> ResourceVersions.extension(file.getFileName().toString().replaceFirst("\\.disabled$", ""), "mods"))
+                .anyMatch(file -> {
+                    try (var zip = new ZipFile(file.toFile())) {
+                        if (ids.contains(text(metadataJson(zip, "fabric.mod.json"), "id", ""))) return true;
+                        var quilt = object(metadataJson(zip, "quilt.mod.json").get("quilt_loader"));
+                        return ids.contains(text(quilt, "id", ""));
+                    } catch (IOException | JsonParseException invalid) {
+                        return false;
+                    }
+                });
+        }
+    }
+
     private Metadata metadata(Path file, BasicFileAttributes attributes) {
         Cached current = cache.get(file);
         if (current != null && current.size() == attributes.size() && current.modified().equals(attributes.lastModifiedTime())) {

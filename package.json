@@ -1,6 +1,6 @@
 {
   "name": "kynex-launcher",
-  "version": "2.4.7",
+  "version": "2.4.8",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -8,7 +8,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "node scripts/check-javascript.mjs && vite build",
     "typecheck": "node scripts/check-javascript.mjs",
-    "test": "vitest run --exclude \"**/.release-*/**\" --exclude \"**/.qa-tools/**\" --exclude \"**/task-backup/**\"",
+    "test": "vitest run --exclude \"**/.release-*/**\" --exclude \"**/build/public-*/**\" --exclude \"**/.qa-tools/**\" --exclude \"**/task-backup/**\"",
     "check:resource-tags": "node scripts/resource-tags-check.mjs",
     "preview": "vite preview --host 0.0.0.0"
   },

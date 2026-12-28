@@ -289,6 +289,7 @@ function Install({ version, preset }) {
       settings: s.settings,
     });
     if (installed?.id) {
+      if (installed.componentNotice) s.notify(installed.componentNotice);
       useStore.setState((state) => ({
         instances: state.instances.some((item) => item.id === installed.id)
           ? state.instances
@@ -417,7 +418,13 @@ function Install({ version, preset }) {
           <Field
             label="加载器版本"
             hint={
-              loading ? "正在查询兼容版本…" : "仅列出所选游戏版本的兼容结果。"
+              loading
+                ? "正在查询兼容版本…"
+                : loader === "fabric"
+                  ? "有兼容版本时，将自动安装 Fabric API 及其必需前置。"
+                  : loader === "quilt"
+                    ? "有兼容版本时，将自动安装 QFAPI / QSL 及其必需前置。"
+                    : "仅列出所选游戏版本的兼容结果。"
             }
           >
             <div className="loader-version">

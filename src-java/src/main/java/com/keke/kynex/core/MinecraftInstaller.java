@@ -25,6 +25,8 @@ import static com.keke.kynex.core.LaunchManifest.object;
 
 final class MinecraftInstaller {
     private final GameDownloads downloads;
+    private final ProjectInstaller projects;
+    private final Path dataRoot;
     private final MinecraftCatalog catalog;
     private final LoaderCatalog loaders;
     private final ForgeInstall forge;
@@ -55,7 +57,13 @@ final class MinecraftInstaller {
     }
 
     MinecraftInstaller(GameDownloads downloads) {
+        this(downloads, new ProjectInstaller(downloads, new CatalogNetwork()), null);
+    }
+
+    MinecraftInstaller(GameDownloads downloads, ProjectInstaller projects, Path dataRoot) {
         this.downloads = downloads;
+        this.projects = projects;
+        this.dataRoot = dataRoot;
         catalog = new MinecraftCatalog(downloads);
         loaders = new LoaderCatalog(downloads);
         forge = new ForgeInstall(downloads);
@@ -63,7 +71,7 @@ final class MinecraftInstaller {
     }
 
     JsonObject install(Path root, JsonObject request, boolean mirror, Progress progress) throws IOException, InterruptedException {
-        return install(root, request, mirror, progress, (path, instance) -> {});
+        return installNamed(root, request, mirror, progress, null, UUID.randomUUID().toString());
     }
 
     JsonObject install(Path root, JsonObject request, boolean mirror, Progress progress, InstanceContent content)
@@ -121,13 +129,23 @@ final class MinecraftInstaller {
             instance.addProperty("game", "java");
             instance.addProperty("path", destination.toString());
             instance.add("settings", settings);
-            content.prepare(staging, instance);
+            if (content != null) content.prepare(staging, instance);
             check(progress::stopped);
             JsonFiles.write(staging.resolve("version.json"), version);
-            synchronized (this) {
-                instance.addProperty("name", availableName(instanceRoot, name));
-                JsonFiles.write(staging.resolve("kxl.json"), instance);
-                progress.publish(staging, destination);
+            Publication publish = () -> {
+                synchronized (this) {
+                    instance.addProperty("name", availableName(instanceRoot, name));
+                    JsonFiles.write(staging.resolve("kxl.json"), instance);
+                    progress.publish(staging, destination);
+                }
+            };
+            if (content != null) {
+                // Packs and workshop plans supply their own pinned contents.
+                publish.write();
+            } else {
+                var components = projects.ensureLoaderComponents(root, dataRoot == null ? root : dataRoot,
+                    staging, instance, progress, publish);
+                if (components.has("notice")) instance.add("componentNotice", components.get("notice"));
             }
             return instance;
         } catch (IOException | InterruptedException | RuntimeException error) {

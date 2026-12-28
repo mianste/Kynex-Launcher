@@ -1,3 +1,9 @@
+# v2.4.8
+
+- 更新了新功能，修复了bug。今天的烤红薯又甜又糯，开心得想再来一个
+
+[下载 v2.4.8](https://github.com/mianste/Kynex-Launcher/releases/tag/v2.4.8)
+
 # v2.4.7
 
 - 更新了新功能，修复了bug。刚烤好一炉面包，闻着就开心

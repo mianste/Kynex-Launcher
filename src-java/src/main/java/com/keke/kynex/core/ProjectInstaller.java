@@ -40,9 +40,16 @@ final class ProjectInstaller {
     record Wanted(String project, String version, String kind) {}
     private record Release(String project, String version, String kind, String name, String icon, String filename, String url,
                            String hash, long size, List<Wanted> required) {}
-    private record Target(Path directory, Path lock) {}
+    private record Target(Path directory, Path lock, Path workRoot) {}
+    @FunctionalInterface
+    private interface Targets { Target forKind(String kind) throws IOException; }
     private record Change(Path from, Path to) {}
     private record Environment(String game, String loader) {}
+    // Modrinth returns canonical project IDs even when the URL uses a slug.
+    private record Component(String project, String label, Set<String> modIds) {}
+    private static final Map<String, Component> COMPONENTS = Map.of(
+        "fabric", new Component("P7dR8mSH", "Fabric API", Set.of("fabric-api", "fabric")),
+        "quilt", new Component("qvIfYCYJ", "QFAPI / QSL", Set.of("qsl", "quilted_fabric_api")));
     private record Dependency(String project, String version, String kind, String name, boolean pinned,
                               boolean installed, boolean unavailable, String unavailableReason, String pageUrl) {}
 
@@ -50,6 +57,67 @@ final class ProjectInstaller {
         this.downloads = downloads;
         this.network = network;
         this.catalog = catalog;
+    }
+
+    ProjectInstaller(GameDownloads downloads, CatalogNetwork network) {
+        this(downloads, network, new ResourceCatalog(network));
+    }
+
+    JsonObject ensureLoaderComponents(Path root, Path dataRoot, Path instance, JsonObject config,
+                                      MinecraftInstaller.Progress progress, MinecraftInstaller.Publication finish)
+        throws IOException, InterruptedException {
+        String loader = text(config, "loader", "vanilla");
+        Component component = COMPONENTS.get(loader);
+        var result = new JsonObject();
+        result.addProperty("installed", false);
+        if (component == null || is(config.get("modpack"), true) || config.has("agentTaskId")) {
+            result.addProperty("required", false);
+            finish.write();
+            return result;
+        }
+        check(progress::stopped);
+        String game = required(config, "version");
+        result.addProperty("label", component.label());
+        Path running = InstalledGameLauncher.gameDirectory(root, dataRoot, instance, config);
+        if (!running.equals(instance)) Files.createDirectories(GameDirectories.folder(running.toString()));
+        Path mods = GameFiles.target(running, "mods");
+        if (LocalResources.hasMod(mods, component.modIds())) {
+            result.addProperty("present", true);
+            finish.write();
+            return result;
+        }
+        progress.update("检查 " + component.label(), 0, 1, "Minecraft " + game);
+        var request = new JsonObject();
+        request.addProperty("project", component.project());
+        request.addProperty("kind", "mods");
+        request.addProperty("name", component.label());
+        List<Release> releases;
+        try {
+            releases = plan(new Environment(game, loader), request, progress);
+        } catch (EmptyVersions unavailable) {
+            // Snapshots and some Quilt versions have a loader but no matching API.
+            if (!component.project().equals(unavailable.project)) throw unavailable;
+            result.addProperty("required", false);
+            result.addProperty("notice", "Minecraft " + game + " 暂无匹配的 " + component.label() + "，已跳过。");
+            finish.write();
+            return result;
+        } catch (IOException unavailable) {
+            check(progress::stopped);
+            throw new IOException("无法获取 " + component.label() + " 的兼容版本：" + unavailable.getMessage(), unavailable);
+        }
+        result.addProperty("required", true);
+        progress.update("安装 " + component.label(), 0, releases.size());
+        // Keep temporary files outside the instance being renamed. Shared mods
+        // stay on their own volume and roll back if publishing the instance fails.
+        var target = new Target(Files.createDirectories(mods), GameFiles.target(instance, "installed-projects.json"),
+            running.equals(instance) ? instance.getParent() : mods);
+        var installed = installReleases(request, progress, null, releases, kind -> {
+            if (!kind.equals("mods")) throw new IOException("加载器前置包含非模组资源");
+            return target;
+        }, finish);
+        result.addProperty("installed", is(installed.get("modsChanged"), true));
+        result.addProperty("present", true);
+        return result;
     }
 
     JsonObject curseDependencies(Path root, Path dataRoot, JsonObject request) throws IOException, InterruptedException {
@@ -90,6 +158,12 @@ final class ProjectInstaller {
 
     private static final class WebOnlyReleaseException extends UnavailableReleaseException {
         WebOnlyReleaseException(String project, String kind, String name, String pageUrl, String reason) {
+            super(project, kind, name, pageUrl, reason);
+        }
+    }
+
+    private static final class EmptyVersions extends UnavailableReleaseException {
+        EmptyVersions(String project, String kind, String name, String pageUrl, String reason) {
             super(project, kind, name, pageUrl, reason);
         }
     }
@@ -159,22 +233,30 @@ final class ProjectInstaller {
             Environment env = environment(root, request);
             releases = List.of(resolve(request, wanted(request, cf), env, true));
         } else {
-            releases = plan(root, request, progress);
+            releases = plan(environment(root, request), request, progress);
         }
+        return installReleases(request, progress, modUpdateRecords, releases,
+            kind -> target(root, dataRoot, request, kind, true), () -> {});
+    }
+
+    private JsonObject installReleases(JsonObject request, MinecraftInstaller.Progress progress, JsonObject modUpdateRecords,
+                                       List<Release> releases, Targets targets, MinecraftInstaller.Publication finish)
+        throws IOException, InterruptedException {
+        boolean cf = "curseforge".equals(text(request, "source", ""));
         var work = new LinkedHashMap<Path, Path>();
         var records = new LinkedHashMap<Path, JsonObject>();
         var original = new HashMap<Path, byte[]>();
         var changes = new ArrayList<Change>();
         var destinations = new HashSet<Path>();
         Path modUpdateLock = modUpdateRecords == null ? null
-            : GameFiles.target(LocalGameFiles.instance(root, request), "installed-projects.json");
+            : targets.forKind("mods").lock();
         int count = 0;
         int processed = 0;
         boolean mods = false;
         try {
             for (Release item : releases.reversed()) {
                 check(progress::stopped);
-                var target = target(root, dataRoot, request, item.kind(), true);
+                var target = targets.forKind(item.kind());
                 boolean updatingMod = modUpdateRecords != null && item == releases.getFirst();
                 if (!updatingMod && installed(target, item, cf, progress::stopped)) {
                     progress.update("已安装，跳过：" + item.filename(), ++processed * 1000, releases.size() * 1000);
@@ -182,7 +264,7 @@ final class ProjectInstaller {
                 }
                 Path staged = work.get(target.directory());
                 if (staged == null) {
-                    staged = Files.createTempDirectory(target.directory(), ".kxl-project-");
+                    staged = Files.createTempDirectory(target.workRoot(), ".kxl-project-");
                     work.put(target.directory(), staged);
                 }
                 JsonObject record = records.get(target.lock());
@@ -239,7 +321,7 @@ final class ProjectInstaller {
                 progress.update("校验完成：" + item.filename(), ++processed * 1000, releases.size() * 1000);
                 mods |= item.kind().equals("mods");
             }
-            progress.commit(() -> publish(changes, records, original));
+            progress.commit(() -> publish(changes, records, original, finish));
             var result = new JsonObject();
             result.addProperty("files", count);
             result.addProperty("modsChanged", mods);
@@ -249,7 +331,8 @@ final class ProjectInstaller {
         }
     }
 
-    private static void publish(List<Change> changes, Map<Path, JsonObject> records, Map<Path, byte[]> original) throws IOException {
+    private static void publish(List<Change> changes, Map<Path, JsonObject> records, Map<Path, byte[]> original,
+                                MinecraftInstaller.Publication finish) throws IOException {
         var moved = new ArrayList<Change>();
         var written = new ArrayList<Path>();
         try {
@@ -261,6 +344,7 @@ final class ProjectInstaller {
                 JsonFiles.write(record.getKey(), record.getValue());
                 written.add(record.getKey());
             }
+            finish.write();
         } catch (IOException failure) {
             for (Path path : written.reversed()) {
                 try {
@@ -385,8 +469,7 @@ final class ProjectInstaller {
         } catch (IOException unavailable) { return false; }
     }
 
-    private List<Release> plan(Path root, JsonObject request, MinecraftInstaller.Progress progress) throws IOException, InterruptedException {
-        Environment env = environment(root, request);
+    private List<Release> plan(Environment env, JsonObject request, MinecraftInstaller.Progress progress) throws IOException, InterruptedException {
         boolean cf = "curseforge".equals(text(request, "source", ""));
         Wanted rootWanted = wanted(request, cf);
         boolean visual = visualPack(rootWanted.kind());
@@ -455,8 +538,20 @@ final class ProjectInstaller {
             if (strict(kind)) query.put("game_versions", JsonFiles.JSON.toJson(List.of(game)));
             if (kind.equals("mods") || kind.equals("datapacks")) query.put("loaders", JsonFiles.JSON.toJson(List.of(kind.equals("mods") ? loader : "datapack")));
             String type = kind;
-            release = latestOrNull(array(network.interactiveModrinth(CatalogNetwork.url(projectUrl + "/version", query), false)),
-                "date_published", item -> ResourceVersions.modrinthFile(item, type) != null);
+            String endpoint = CatalogNetwork.url(projectUrl + "/version", query);
+            JsonElement response;
+            try {
+                response = network.interactiveModrinth(endpoint, false);
+            } catch (java.net.SocketTimeoutException | java.net.SocketException temporary) {
+                Component component = COMPONENTS.get(loader);
+                if (component == null || !component.project().equals(project) || Thread.currentThread().isInterrupted()) throw temporary;
+                response = network.interactiveModrinth(endpoint, true);
+            }
+            if (!(response instanceof JsonArray versions)) throw new IOException("Modrinth 返回的版本列表无效");
+            if (versions.isEmpty()) {
+                throw new EmptyVersions(project, kind, name, pageUrl, noCompatibleVersionReason(kind, game, loader));
+            }
+            release = latestOrNull(versions, "date_published", item -> ResourceVersions.modrinthFile(item, type) != null);
             if (release == null) {
                 throw new UnavailableReleaseException(project, kind, name, pageUrl, noCompatibleVersionReason(kind, game, loader));
             }
@@ -635,7 +730,7 @@ final class ProjectInstaller {
         if (create) directory = Files.createDirectories(directory).toRealPath();
         Path lock = kind.equals("datapacks") ? GameFiles.target(directory.getParent(), "kxl-datapacks.json")
             : GameFiles.target(LocalGameFiles.instance(root, scoped), "installed-projects.json");
-        return new Target(directory, lock);
+        return new Target(directory, lock, directory);
     }
 
     private static JsonObject readLock(Path lock) throws IOException {

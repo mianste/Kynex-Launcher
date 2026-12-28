@@ -67,8 +67,8 @@ public final class JavaDesktop {
     private final WorkshopInsights insights;
     private final PackArtwork packArtwork;
     private final LocalResources localResources = new LocalResources();
-    private final MinecraftInstaller installer = new MinecraftInstaller(downloads);
-    private final PackInstaller packs = new PackInstaller(downloads, catalogNetwork, resources, installer);
+    private final MinecraftInstaller installer;
+    private final PackInstaller packs;
     private final PackExport exports = new PackExport(catalogNetwork);
     private final SchematicCatalog schematics = new SchematicCatalog(downloads, resources, resourceVersions);
     private final SchematicAppearance schematicAppearance = new SchematicAppearance(downloads);
@@ -81,6 +81,8 @@ public final class JavaDesktop {
 
     JavaDesktop(Path dataRoot) throws IOException {
         this.dataRoot = Files.createDirectories(dataRoot).toRealPath();
+        installer = new MinecraftInstaller(downloads, projects, this.dataRoot);
+        packs = new PackInstaller(downloads, catalogNetwork, resources, installer);
         directories = new GameDirectories(this.dataRoot);
         accounts = new AccountStore(this.dataRoot);
         var vault = new CredentialVault(new WindowsCredentials("Kynex Launcher Source"));
@@ -812,30 +814,9 @@ public final class JavaDesktop {
     }
 
     private JsonObject ensureComponents(Path root, JsonObject payload) throws IOException, InterruptedException {
-        var result = new JsonObject();
-        result.addProperty("installed", false);
-        String loader = text(LocalGameFiles.configuration(LocalGameFiles.instance(root, payload)), "loader", "vanilla");
-        if (!java.util.Set.of("fabric", "quilt").contains(loader)) {
-            result.addProperty("required", false);
-            return result;
-        }
-        boolean fabric = "fabric".equals(loader);
-        String project = fabric ? "fabric-api" : "qsl";
-        result.addProperty("required", true);
-        result.addProperty("label", fabric ? "Fabric API" : "Quilt Standard Libraries");
-        var request = payload.deepCopy();
-        request.addProperty("kind", "mods");
-        var accepted = fabric ? java.util.Set.of("fabric-api") : java.util.Set.of("qsl", "quilted_fabric_api");
-        boolean present = localResources.list(root, dataRoot, request).asList().stream().map(LaunchManifest::object)
-            .filter(mod -> LaunchManifest.is(mod.get("enabled"), true)).flatMap(mod -> LaunchManifest.array(mod.get("modIds")).asList().stream())
-            .anyMatch(item -> item.isJsonPrimitive() && accepted.contains(item.getAsString()));
-        if (!present) {
-            request.addProperty("project", project);
-            projects.install(root, dataRoot, request, new MinecraftInstaller.Progress() {});
-            result.addProperty("installed", true);
-        }
-        result.addProperty("present", true);
-        return result;
+        Path instance = LocalGameFiles.instance(root, payload);
+        return projects.ensureLoaderComponents(root, dataRoot, instance, LocalGameFiles.configuration(instance),
+            new MinecraftInstaller.Progress() {}, () -> {});
     }
 
     private JsonObject launchWithModUpdates(Path root, JsonObject request, DesktopInstallTask task,

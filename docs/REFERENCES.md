@@ -48,8 +48,9 @@
 ## 加载器配套组件
 
 - Fabric 官方安装说明：https://wiki.fabricmc.net/install
-- Fabric API：https://modrinth.com/mod/fabric-api/versions
-- Quilt Standard Libraries：https://modrinth.com/mod/qsl/versions
+- Fabric API（Modrinth 项目 P7dR8mSH，Apache-2.0）：https://modrinth.com/mod/fabric-api/versions
+- Quilted Fabric API / Quilt Standard Libraries（Modrinth 项目 qvIfYCYJ，Apache-2.0）：https://modrinth.com/mod/qsl/versions
+- 参考 [PCL 的公开更新说明](https://github.com/Meloong-Git/PCL/discussions/4527) 中自动安装时获取 Fabric API 信息的行为。KXL 独立实现，不包含 PCL 代码或上述模组文件。
 - 新建 Fabric/Quilt 实例时，KXL 分别通过 Modrinth 安装匹配版本的 Fabric API/QSL 及其依赖；旧实例在打开 Mod 页时检查本地 JAR 元数据并按需补齐。Forge/NeoForge 不添加不存在的通用必备 Mod。
 
 下载的游戏文件、模组、运行库、官方安装器与 authlib-injector 各自遵循其权利人的许可，本源代码包不附送 Minecraft 游戏内容。

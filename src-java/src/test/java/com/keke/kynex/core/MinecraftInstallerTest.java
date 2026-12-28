@@ -93,15 +93,33 @@ final class MinecraftInstallerTest {
     void installsLoaderProfilesOverTheOriginalClientAndReusesTheCatalogue(@TempDir Path root) throws Exception {
         var remote = new Fixture();
         var catalog = new LoaderCatalog(remote.downloads);
-        var installer = new MinecraftInstaller(remote.downloads);
+        var projects = components(remote);
+        var installer = new MinecraftInstaller(remote.downloads, projects, root);
         for (String loader : new String[]{"fabric", "quilt"}) {
             assertEquals("0.16.10", catalog.versions(root, ID, loader, false, false).get(0).getAsString());
             assertTrue(catalog.versions(root, "1.2.5", loader, false, false).isEmpty());
             var request = request();
             request.addProperty("loader", loader);
             request.addProperty("loaderVersion", "0.16.10");
-            var installed = installer.install(root, request, false, new MinecraftInstaller.Progress() {});
+            String project = loader.equals("fabric") ? "P7dR8mSH" : "qvIfYCYJ";
+            var installed = installer.install(root, request, false, new MinecraftInstaller.Progress() {
+                @Override public void publish(Path staging, Path destination) throws IOException {
+                    assertTrue(Files.isRegularFile(staging.resolve("mods/" + project + ".jar")));
+                    assertTrue(Files.isRegularFile(staging.resolve("mods/dependency.jar")));
+                    assertTrue(JsonFiles.read(staging.resolve("installed-projects.json")).getAsJsonObject().has(project));
+                    MinecraftInstaller.Progress.super.publish(staging, destination);
+                }
+            });
             var instance = Path.of(installed.get("path").getAsString());
+            Path jar = instance.resolve("mods/" + project + ".jar");
+            Files.move(jar, jar.resolveSibling("renamed.jar.disabled"));
+            var repair = projects.ensureLoaderComponents(root, root, instance, installed, new MinecraftInstaller.Progress() {}, () -> {});
+            assertFalse(repair.get("installed").getAsBoolean());
+            assertFalse(Files.exists(jar));
+            Files.delete(jar.resolveSibling("renamed.jar.disabled"));
+            assertTrue(projects.ensureLoaderComponents(root, root, instance, installed, new MinecraftInstaller.Progress() {},
+                () -> {}).get("installed").getAsBoolean());
+            assertTrue(Files.exists(jar));
             assertEquals(loader, installed.get("loader").getAsString());
             assertEquals("loader.Main", JsonFiles.read(instance.resolve("version.json")).getAsJsonObject().get("mainClass").getAsString());
             assertEquals("client payload", Files.readString(instance.resolve("client.jar")));
@@ -109,6 +127,107 @@ final class MinecraftInstallerTest {
         }
         assertEquals(1, remote.requests.get("meta.fabricmc.net/v2/versions/game"));
         assertEquals(1, remote.requests.get("meta.quiltmc.org/v3/versions/game"));
+    }
+
+    @Test
+    void emptyComponentListAllowsLoaderOnlyButErrorsAndBadHashesNeverPublish(@TempDir Path root) throws Exception {
+        var remote = new Fixture();
+        var request = request();
+        request.addProperty("loader", "fabric");
+        request.addProperty("loaderVersion", "0.16.10");
+        var progress = new MinecraftInstaller.Progress() {};
+        var projects = components(remote);
+        remote.resources.put("/P7dR8mSH.jar", bytes("corrupt"));
+        var installer = new MinecraftInstaller(remote.downloads, projects, root);
+        assertThrows(IOException.class, () -> installer.install(root, request, false, progress));
+        assertEmpty(root.resolve("cache/installing"));
+        assertEmpty(root.resolve("instances"));
+        var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        var network = new CatalogNetwork((uri, timeout, limit, image, key) -> {
+            if (attempts.incrementAndGet() == 1) throw new java.net.SocketTimeoutException("slow direct connection");
+            assertEquals(CatalogNetwork.SEARCH_RETRY_TIMEOUT, timeout);
+            return bytes("[]");
+        });
+        var unsupported = new MinecraftInstaller(remote.downloads, new ProjectInstaller(remote.downloads, network), root);
+        var result = unsupported.install(root, request, false, progress);
+        assertEquals(2, attempts.get());
+        assertTrue(result.get("componentNotice").getAsString().contains("Fabric API"));
+        assertEmpty(Path.of(result.get("path").getAsString()).resolve("mods"));
+        var pack = installer.install(root, request, false, progress, (path, info) -> info.addProperty("modpack", true));
+        var packPath = Path.of(pack.get("path").getAsString());
+        projects.ensureLoaderComponents(root, root, packPath, pack, progress, () -> {});
+        assertEmpty(packPath.resolve("mods"));
+    }
+
+    @Test
+    void cancellingDuringComponentTransferLeavesNoPartialInstance(@TempDir Path root) throws Exception {
+        var remote = new Fixture();
+        var installer = new MinecraftInstaller(remote.downloads, components(remote), root);
+        var request = request();
+        request.addProperty("loader", "fabric");
+        request.addProperty("loaderVersion", "0.16.10");
+        var progress = new MinecraftInstaller.Progress() {
+            private boolean cancelled;
+            @Override public boolean stopped() { return cancelled; }
+            @Override public void update(String stage, int done, int total) {
+                if (stage.startsWith("校验完成：dependency.jar")) cancelled = true;
+            }
+        };
+        assertEquals("下载已取消", assertThrows(IOException.class, () ->
+            installer.install(root, request, false, progress)).getMessage());
+        assertEmpty(root.resolve("instances"));
+        assertEmpty(root.resolve("cache/installing"));
+    }
+
+    @Test
+    void sharedComponentsRollBackWithTheInstanceAndPreserveUserFiles(@TempDir Path root) throws Exception {
+        var remote = new Fixture();
+        var installer = new MinecraftInstaller(remote.downloads, components(remote), root);
+        var request = request();
+        request.addProperty("loader", "fabric");
+        request.addProperty("loaderVersion", "0.16.10");
+        request.add("settings", WorkshopPlans.json("isolation", "shared"));
+        Path mods = Files.createDirectories(root.resolve("shared/mods"));
+        Files.writeString(mods.resolve("other.jar"), "untouched");
+        var error = assertThrows(IOException.class, () -> installer.install(root, request, false, new MinecraftInstaller.Progress() {
+            @Override public void publish(Path staging, Path destination) throws IOException {
+                assertTrue(Files.exists(mods.resolve("P7dR8mSH.jar")));
+                throw new IOException("publication failed");
+            }
+        }));
+        assertEquals("publication failed", error.getMessage());
+        assertEmpty(root.resolve("instances"));
+        assertEmpty(root.resolve("cache/installing"));
+        try (var entries = Files.list(mods)) { assertEquals(1, entries.count()); }
+        assertEquals("untouched", Files.readString(mods.resolve("other.jar")));
+    }
+
+    private static ProjectInstaller components(Fixture remote) throws Exception {
+        var releases = new java.util.HashMap<String, String>();
+        for (String project : new String[]{"P7dR8mSH", "qvIfYCYJ", "dependency"}) {
+            var data = new java.io.ByteArrayOutputStream();
+            boolean quilt = project.equals("qvIfYCYJ");
+            try (var jar = new ZipOutputStream(data)) {
+                jar.putNextEntry(new ZipEntry(quilt ? "quilt.mod.json" : "fabric.mod.json"));
+                jar.write(bytes(quilt ? "{\"quilt_loader\":{\"id\":\"quilted_fabric_api\"}}"
+                    : project.equals("dependency") ? "{\"id\":\"other\"}" : "{\"id\":\"fabric-api\"}"));
+            }
+            remote.resources.put("/" + project + ".jar", data.toByteArray());
+            String deps = project.equals("dependency") ? "[]" : "[{\"project_id\":\"dependency\",\"dependency_type\":\"required\"}]";
+            releases.put("/v2/project/" + project + "/version", """
+                [{"id":"%1$s-v","project_id":"%1$s","game_versions":["%2$s"],"loaders":%3$s,"dependencies":%4$s,
+                "files":[{"filename":"%1$s.jar","url":"https://cdn.modrinth.com/%1$s.jar","hashes":{"sha1":"%5$s"}}]}]
+                """.formatted(project, ID, project.equals("dependency") ? "[\"fabric\",\"quilt\"]"
+                    : quilt ? "[\"quilt\"]" : "[\"fabric\"]", deps, sha(data.toByteArray())));
+        }
+        return new ProjectInstaller(remote.downloads, new CatalogNetwork((uri, timeout, limit, image, key) -> {
+            if (uri.getPath().equals("/v2/project/dependency")) return bytes("{\"project_type\":\"mod\"}");
+            assertTrue(uri.getQuery().contains(ID));
+            assertTrue(uri.getQuery().contains(uri.getPath().contains("P7dR8mSH") ? "fabric"
+                : uri.getPath().contains("qvIfYCYJ") ? "quilt" : "loaders"));
+            assertTrue(releases.containsKey(uri.getPath()), uri.toString());
+            return bytes(releases.get(uri.getPath()));
+        }));
     }
 
     @Test
