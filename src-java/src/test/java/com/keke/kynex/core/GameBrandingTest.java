@@ -119,10 +119,26 @@ final class GameBrandingTest {
         for (String suffix : new String[]{"(珂珂)", ""}) verify(root, suffix, "net.minecraft.client.Minecraft");
     }
 
+    @Test void usesPrivateTemporaryDirectoryForInvalidAgentPaths(@TempDir Path temp) throws Exception {
+        Path dir;
+        try (var workspace = LaunchWorkspace.create(Files.createDirectory(temp.resolve("a=b")))) {
+            dir = workspace.brandingDirectory();
+            assertFalse(dir.startsWith(workspace.natives));
+            assertEquals(dir, workspace.brandingDirectory());
+            GameBranding.argument(dir, "");
+        }
+        assertFalse(Files.exists(dir));
+    }
+
     private static void verify(Path root, String suffix, String main) throws Exception {
-        Path dir = Files.createTempDirectory(root, "launch-");
+        try (var workspace = LaunchWorkspace.create(root)) {
+            verify(root, suffix, main, workspace.brandingDirectory());
+        }
+    }
+
+    private static void verify(Path root, String suffix, String main, Path dir) throws Exception {
         var process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-            "-Xverify:all", GameBranding.argument(dir, root, suffix), "-cp", ".", main).directory(root.toFile());
+            "-Xverify:all", GameBranding.argument(dir, suffix), "-cp", ".", main).directory(root.toFile());
         if (!suffix.isEmpty()) process.command().add("custom");
         var runner = process.redirectErrorStream(true).start();
         try {

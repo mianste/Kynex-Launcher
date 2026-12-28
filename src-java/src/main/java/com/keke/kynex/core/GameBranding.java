@@ -18,11 +18,15 @@ final class GameBranding {
 
     record Title(String version, String suffix) {}
 
-    static String argument(Path directory, Path workingDirectory, String suffix) throws IOException {
+    static boolean usable(Path directory) {
+        String path = directory.toString();
+        return !path.contains("=") && java.nio.charset.Charset.forName(
+            System.getProperty("native.encoding", "UTF-8"), StandardCharsets.US_ASCII).newEncoder().canEncode(path);
+    }
+
+    static String argument(Path directory, String suffix) throws IOException {
         Path file = directory.resolve("kxl-branding.jar");
-        // Windows JVMs can lose non-ANSI characters in the native -javaagent argument.
-        Path argument = file.startsWith(workingDirectory) ? workingDirectory.relativize(file) : file;
-        if (argument.toString().contains("=")) throw new IOException("Java 代理路径不能包含等号");
+        if (!usable(file)) throw new IOException("系统编码无法表示 Java 代理路径或路径含等号");
         var manifest = new Manifest();
         manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
         manifest.getMainAttributes().putValue("Premain-Class", AGENT);
@@ -39,7 +43,7 @@ final class GameBranding {
                 }
             }
         }
-        return "-javaagent:" + argument + "=" + Base64.getEncoder().encodeToString(suffix.getBytes(StandardCharsets.UTF_8));
+        return "-javaagent:" + file + "=" + Base64.getEncoder().encodeToString(suffix.getBytes(StandardCharsets.UTF_8));
     }
 
     private static java.io.InputStream resource(String entry) throws IOException {

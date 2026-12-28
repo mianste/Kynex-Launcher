@@ -12,6 +12,7 @@ final class LaunchWorkspace implements AutoCloseable {
     private final Path instance;
     final Path natives;
     final Path log;
+    private Path agentTemp;
     private boolean retained;
 
     private LaunchWorkspace(Path instance, Path natives, Path log) {
@@ -36,6 +37,18 @@ final class LaunchWorkspace implements AutoCloseable {
         }
     }
 
+    Path brandingDirectory() throws IOException {
+        // The JVM canonicalizes even relative agent paths using the native code page.
+        if (GameBranding.usable(natives)) return natives;
+        if (agentTemp == null) agentTemp = Files.createTempDirectory("kxl-branding-");
+        return agentTemp;
+    }
+
+    private void cleanup() throws IOException {
+        try { GameFiles.removeStaging(natives); }
+        finally { if (agentTemp != null) GameFiles.removeStaging(agentTemp); }
+    }
+
     void retainUntilExit(Process process) {
         retained = true;
         var handle = process.toHandle();
@@ -49,7 +62,7 @@ final class LaunchWorkspace implements AutoCloseable {
                 active.remove(handle);
                 return active.isEmpty() ? null : active;
             });
-            try { GameFiles.removeStaging(natives); }
+            try { cleanup(); }
             catch (IOException unavailable) {
                 System.err.println("无法清理本次启动的临时原生库：" + unavailable.getMessage());
             }
@@ -62,6 +75,6 @@ final class LaunchWorkspace implements AutoCloseable {
     }
 
     @Override public void close() throws IOException {
-        if (!retained) GameFiles.removeStaging(natives);
+        if (!retained) cleanup();
     }
 }
