@@ -40,6 +40,45 @@ final class LocalGameFiles {
         return JsonFiles.read(config(directory)).getAsJsonObject();
     }
 
+    // Use the instance's own launch log. A shared game's latest.log can be from another instance.
+    static JsonObject fabricResources(Path root, JsonObject request) throws IOException {
+        var result = new JsonObject();
+        Path directory = instance(root, request);
+        JsonObject config = configuration(directory);
+        if (!"fabric".equals(text(config, "loader", ""))) return result;
+        Path logs = GameFiles.target(directory, "logs");
+        if (!Files.isDirectory(logs, LinkOption.NOFOLLOW_LINKS)) return result;
+        Path latest = null;
+        try (var files = Files.newDirectoryStream(logs, "kxl-launch-*.log")) {
+            for (Path file : files) {
+                if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
+                if (latest == null || Files.getLastModifiedTime(file).compareTo(Files.getLastModifiedTime(latest)) > 0)
+                    latest = file;
+            }
+        }
+        if (latest == null) return result;
+        String log;
+        try (var input = Files.newInputStream(latest, LinkOption.NOFOLLOW_LINKS)) {
+            log = new String(input.readNBytes(1024 * 1024), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        String game = java.util.regex.Pattern.quote(required(config, "version"));
+        var loader = java.util.regex.Pattern.compile("(?m)^.*?\\[main/INFO]: Loading Minecraft " + game
+            + " with Fabric Loader ([a-zA-Z0-9.+_-]{1,64})$").matcher(log);
+        var api = java.util.regex.Pattern.compile("(?m)^[ \\t]*- fabric-api ([a-zA-Z0-9.+_-]{1,96})$").matcher(log);
+        if (!loader.find() || !api.find(loader.end())) return result;
+        boolean loaded = log.lines().anyMatch(line -> {
+            String marker = "[Render thread/INFO]: Reloading ResourceManager: ";
+            int index = line.indexOf(marker);
+            return index >= 0 && java.util.Arrays.stream(line.substring(index + marker.length()).split(","))
+                .anyMatch(pack -> pack.strip().equals("fabric-api"));
+        });
+        if (loaded) {
+            result.addProperty("loaderVersion", loader.group(1));
+            result.addProperty("apiVersion", api.group(1));
+        }
+        return result;
+    }
+
     static Path running(Path root, Path dataRoot, JsonObject request) throws IOException {
         if (text(request, "id", "").isEmpty()) return root;
         Path directory = instance(root, request);

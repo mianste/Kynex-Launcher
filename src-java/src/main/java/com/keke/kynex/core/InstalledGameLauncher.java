@@ -136,7 +136,7 @@ final class InstalledGameLauncher {
             var command = new ArrayList<String>();
             command.add(runtime);
             try {
-                command.add(GameBranding.argument(natives, suffix));
+                command.add(GameBranding.argument(natives, gameDir, suffix));
             } catch (IOException unavailable) {
                 System.err.println("无法准备游戏版本标记：" + unavailable.getMessage());
             }

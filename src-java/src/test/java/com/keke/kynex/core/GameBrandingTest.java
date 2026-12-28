@@ -122,7 +122,7 @@ final class GameBrandingTest {
     private static void verify(Path root, String suffix, String main) throws Exception {
         Path dir = Files.createTempDirectory(root, "launch-");
         var process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-            "-Xverify:all", GameBranding.argument(dir, suffix), "-cp", root.toString(), main);
+            "-Xverify:all", GameBranding.argument(dir, root, suffix), "-cp", ".", main).directory(root.toFile());
         if (!suffix.isEmpty()) process.command().add("custom");
         var runner = process.redirectErrorStream(true).start();
         try {

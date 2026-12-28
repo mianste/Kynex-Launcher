@@ -47,6 +47,8 @@
 
 ## 加载器配套组件
 
+- [Fabric Resource Loader v1 文档](https://github.com/FabricMC/fabric-api/blob/26.4/fabric-resource-loader-v1/src/main/java/net/fabricmc/fabric/api/resource/v1/package-info.java)说明模组内置资源的显示规则。KXL 根据本机启动日志核对加载情况，无需复制 Fabric 的代码或资源。
+
 - Fabric 官方安装说明：https://wiki.fabricmc.net/install
 - Fabric API（Modrinth 项目 P7dR8mSH，Apache-2.0）：https://modrinth.com/mod/fabric-api/versions
 - Quilted Fabric API / Quilt Standard Libraries（Modrinth 项目 qvIfYCYJ，Apache-2.0）：https://modrinth.com/mod/qsl/versions

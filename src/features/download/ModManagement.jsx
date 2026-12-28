@@ -1080,14 +1080,15 @@ export function ModUpdates({
     };
   }, [id]);
   useEffect(() => {
-    // Initial results belong to the app's startup/download worker. Opening or
-    // reopening this page must neither erase them nor start another request.
+    // Reuse startup/download scans. A newly created instance may not have one yet.
     if (!resourcesReady) return;
     const changed =
       lastRevision.current?.id === id &&
       lastRevision.current.revision !== revision;
     lastRevision.current = { id, revision };
-    if (!changed && !scanRevision) return;
+    const saved = useModUpdateState.getState().byId[id];
+    const needsInitialScan = revision && !saved?.checking && !saved?.rows && !saved?.error;
+    if (!changed && !scanRevision && !needsInitialScan) return;
     const serial = ++scan.current;
     if (!desktop || applying || nativeScan.current) return;
     Checking(true);

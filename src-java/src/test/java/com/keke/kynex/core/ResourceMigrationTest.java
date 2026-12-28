@@ -17,6 +17,82 @@ import static org.junit.jupiter.api.Assertions.*;
 
 final class ResourceMigrationTest {
     @Test
+    void matchesEnabledModsAcrossProvidersWithoutRelyingOnTheFilename(@TempDir Path temp) throws Exception {
+        Path root = temp.toRealPath();
+        Path instance = Files.createDirectories(root.resolve("instances/test"));
+        Path mods = Files.createDirectory(instance.resolve("mods"));
+        JsonFiles.write(instance.resolve("kxl.json"), json("""
+            {"id":"test","version":"26.4.1","loader":"fabric"}
+            """));
+        String original = "fabric-api-0.170.1+26.4.1.jar";
+        Path local = Files.writeString(mods.resolve(original), "1");
+        JsonFiles.write(instance.resolve("installed-projects.json"), json("""
+            {"P7dR8mSH":{"file":"fabric-api-0.170.1+26.4.1.jar","version":"modrinth",
+             "sha1":"356a192b7913b04c54574d18c28d46e6395428ab"}}
+            """));
+        var network = new CatalogNetwork((url, timeout, limit, image, key) -> {
+            if (url.getPath().endsWith("/mods/306612")) return bytes("""
+                {"data":{"id":306612,"classId":6,"name":"Fabric API"}}
+                """);
+            if (url.getPath().endsWith("/mods/306612/files")) return bytes("""
+                {"data":[{"id":111,"modId":306612,"fileName":"fabric-api-0.170.1-26.4.1.jar","fileLength":1,
+                  "gameVersions":["26.4.1","Fabric"],"downloadUrl":"https://edge.forgecdn.net/api.jar",
+                  "hashes":[{"algo":1,"value":"356a192b7913b04c54574d18c28d46e6395428ab"}]}]}
+                """);
+            throw new IOException("unexpected request: " + url);
+        });
+        network.rememberVersion("curseforge", "10160522", json("""
+            {"id":10160522,"modId":60089,"fileName":"mouse.jar","gameVersions":["26.4.1","Fabric"],
+             "downloadUrl":"https://edge.forgecdn.net/mouse.jar","dependencies":[{"modId":306612,"relationType":3}],
+             "hashes":[{"algo":1,"value":"da39a3ee5e6b4b0d3255bfef95601890afd80709"}]}
+            """));
+        var installer = new ProjectInstaller(new GameDownloads(url -> {
+            assertEquals("/mouse.jar", url.getPath());
+            return new ByteArrayInputStream(new byte[0]);
+        }), network);
+        var request = json("""
+            {"id":"test","kind":"mods","project":"60089","versionId":"10160522","source":"curseforge"}
+            """);
+        assertTrue(hasDependency(installer, root, request));
+        assertEquals(1, installer.install(root, root, request, new MinecraftInstaller.Progress() {}).get("files").getAsInt());
+        assertFalse(Files.exists(mods.resolve("fabric-api-0.170.1-26.4.1.jar")));
+        Files.delete(instance.resolve("installed-projects.json"));
+        local = Files.move(local, mods.resolve("renamed.jar"));
+        assertTrue(hasDependency(installer, root, request));
+        local = Files.move(local, mods.resolve("renamed.jar.disabled"));
+        assertFalse(hasDependency(installer, root, request));
+        Files.writeString(mods.resolve(original), "2");
+        assertFalse(hasDependency(installer, root, request));
+    }
+
+    private static boolean hasDependency(ProjectInstaller installer, Path root, JsonObject request) throws Exception {
+        return installer.requirements(root, root, request).getAsJsonArray("dependencies").get(0)
+            .getAsJsonObject().get("installed").getAsBoolean();
+    }
+
+    @Test
+    void fabricResourceStatusRequiresTheActualReloadInThisInstancesLatestLog(@TempDir Path temp) throws Exception {
+        Path root = temp.toRealPath();
+        Path instance = Files.createDirectories(root.resolve("instances/test"));
+        var request = json("{\"id\":\"test\",\"version\":\"26.4.1\",\"loader\":\"fabric\"}");
+        JsonFiles.write(instance.resolve("kxl.json"), request);
+        Path logs = Files.createDirectory(instance.resolve("logs"));
+        String log = "[12:07:29] [main/INFO]: Loading Minecraft 26.4.1 with Fabric Loader 0.20.1\r\n"
+            + "\t- fabric-api 0.170.1+26.4.1\r\n[12:07:42] [Render thread/INFO]: Reloading ResourceManager: vanilla, fabric-api-base";
+        Files.writeString(logs.resolve("latest.log"), log + ", fabric-api");
+        assertTrue(LocalGameFiles.fabricResources(root, request).isEmpty());
+        Path launch = Files.writeString(logs.resolve("kxl-launch-1.log"), log);
+        assertTrue(LocalGameFiles.fabricResources(root, request).isEmpty());
+        Files.writeString(launch, log + ", fabric-api, fabric-renderer-api-v1");
+        var status = LocalGameFiles.fabricResources(root, request);
+        assertEquals("0.170.1+26.4.1", status.get("apiVersion").getAsString());
+        assertEquals("0.20.1", status.get("loaderVersion").getAsString());
+        Files.setLastModifiedTime(launch, java.nio.file.attribute.FileTime.fromMillis(1));
+        Files.writeString(logs.resolve("kxl-launch-2.log"), log.replace("26.4.1", "26.4") + ", fabric-api");
+        assertTrue(LocalGameFiles.fabricResources(root, request).isEmpty());
+    }
+
+    @Test
     void pixelmapSearchAndDetailsRecoverFromJavaHandshakeFailure(@TempDir Path root) throws Exception {
         var fallbackCalls = new AtomicInteger();
         var network = new CatalogNetwork((url, timeout, limit, image, key) -> {

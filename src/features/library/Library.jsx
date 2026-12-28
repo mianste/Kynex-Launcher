@@ -5,6 +5,7 @@ import { ResourceDeleteDialog } from "./ResourceDeleteDialog";
 import { SchematicPreviewDialog } from "./SchematicPreviewDialog";
 import { useResourceDragSelection } from "./useResourceDragSelection";
 import { useModUpdateState } from "../../lib/modUpdateState";
+import { requirementsCatalog } from "../download/versionCatalog";
 import { ProjectIcon } from "../download/ProjectIcon";
 import {
   cachedResourcePreview,
@@ -385,6 +386,24 @@ export function InstanceDetail() {
   const [q, Q] = useState("");
   const [dataWorld, DataWorld] = useState("");
   const [dataWorlds, DataWorlds] = useState([]);
+  const [fabricLog, setFabricLog] = useState(null);
+  useEffect(() => {
+    setFabricLog(null);
+    if (!desktop || tab !== "资源包" || i?.loader !== "fabric") return;
+    let live = true;
+    const read = () =>
+      api("fabric_resources", { id: i.id })
+        .then((value) => {
+          if (live) setFabricLog(value?.apiVersion ? { ...value, id: i.id } : null);
+        })
+        .catch(() => { if (live) setFabricLog(null); });
+    void read();
+    window.addEventListener("focus", read);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", read);
+    };
+  }, [i?.id, i?.loader, tab, s.directoryId]);
   useEffect(() => {
     let live = true;
     DataWorld("");
@@ -479,6 +498,7 @@ export function InstanceDetail() {
   const refreshResources = useCallback(
     async (force = true) => {
       if (!i || !tabKinds[tab] || !desktop) return;
+      if (force && tab === "Mod") requirementsCatalog.clear();
       const scope = currentResourceScope;
       const value = await resourcePreview(
         {
@@ -1278,6 +1298,11 @@ export function InstanceDetail() {
             </div>
           )}
           {error && <div className="notice error">{error}</div>}
+          {tab === "资源包" && fabricLog?.id === i.id && (
+            <p className="notice">
+              上次启动时，Fabric Loader {fabricLog.loaderVersion} 已加载 Fabric API {fabricLog.apiVersion} 的内置资源。游戏可能不会在资源包列表中单独显示它们。
+            </p>
+          )}
           {schematic && desktop && (
             <p className="notice">
               导入后，在游戏里用默认快捷键 M 打开 Litematica

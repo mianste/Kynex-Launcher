@@ -258,7 +258,8 @@ final class ProjectInstaller {
                 check(progress::stopped);
                 var target = targets.forKind(item.kind());
                 boolean updatingMod = modUpdateRecords != null && item == releases.getFirst();
-                if (!updatingMod && installed(target, item, cf, progress::stopped)) {
+                if (!updatingMod && (installed(target, item, cf, progress::stopped)
+                        || matchingMod(target.directory(), item, progress::stopped))) {
                     progress.update("已安装，跳过：" + item.filename(), ++processed * 1000, releases.size() * 1000);
                     continue;
                 }
@@ -437,7 +438,7 @@ final class ProjectInstaller {
         if (!Files.isDirectory(location.directory(), LinkOption.NOFOLLOW_LINKS)) return false;
         var record = object(readLock(location.lock()).get(key(project, cf)));
         String file = text(record, "file", "");
-        if (file.isEmpty()) return false;
+        if (file.isEmpty() || kind.equals("mods") && !ResourceVersions.extension(file, "mods")) return false;
         LaunchManifest.safeName(file);
         return matches(GameFiles.target(location.directory(), file), text(record, "sha1", ""), () -> false);
     }
@@ -456,13 +457,15 @@ final class ProjectInstaller {
         Target location = target(root, dataRoot, request, release.kind(), false);
         if (!Files.isDirectory(location.directory(), LinkOption.NOFOLLOW_LINKS)) return false;
         if (matches(GameFiles.target(location.directory(), release.filename()), release.hash(), () -> false)) return true;
+        if (matchingMod(location.directory(), release, () -> false)) return true;
         if (!wanted.version().isEmpty()) return false;
         var record = object(readLock(location.lock()).get(key(release, cf)));
         String version = field(record, "version");
         if (version.isBlank() || version.equals(release.version())) return false;
         String file = text(record, "file", "");
         if (!file.isEmpty()) LaunchManifest.safeName(file);
-        if (file.isEmpty() || !matches(GameFiles.target(location.directory(), file), text(record, "sha1", ""), () -> false)) return false;
+        if (file.isEmpty() || release.kind().equals("mods") && !ResourceVersions.extension(file, "mods")
+                || !matches(GameFiles.target(location.directory(), file), text(record, "sha1", ""), () -> false)) return false;
         try {
             Release installed = resolve(request, new Wanted(release.project(), version, release.kind()), env, true);
             return matches(GameFiles.target(location.directory(), file), installed.hash(), () -> false);
@@ -739,13 +742,35 @@ final class ProjectInstaller {
         catch (JsonParseException | IllegalStateException invalid) { throw new IOException("资源安装记录格式无效", invalid); }
     }
 
+    // CurseForge and Modrinth can publish the same JAR under different names.
+    // Size is a cheap filter only. Verify the actual enabled file, even for renamed imports.
+    private static boolean matchingMod(Path directory, Release release, java.util.function.BooleanSupplier stopped)
+        throws IOException {
+        if (!release.kind().equals("mods") || release.size() <= 0) return false;
+        try (var files = Files.newDirectoryStream(directory)) {
+            for (Path file : files) {
+                check(stopped);
+                String name = file.getFileName().toString();
+                if (name.startsWith(".") || !ResourceVersions.extension(name, "mods")
+                        || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
+                try {
+                    if (Files.size(file) == release.size() && matches(file, release.hash(), stopped)) return true;
+                } catch (java.nio.file.NoSuchFileException removed) {
+                    // The user may have disabled a mod while the picker was open.
+                }
+            }
+        }
+        return false;
+    }
+
     private static boolean installed(Target target, Release release, boolean cf, java.util.function.BooleanSupplier stopped)
         throws IOException {
         JsonObject previous = object(readLock(target.lock()).get(key(release, cf)));
         String name = text(previous, "file", "");
         if (!release.version().equals(field(previous, "version")) || name.isEmpty() || !Files.isDirectory(target.directory())) return false;
+        if (release.kind().equals("mods") && !ResourceVersions.extension(name, "mods")) return false;
         LaunchManifest.safeName(name);
-        return matches(GameFiles.target(target.directory(), name), text(previous, "sha1", ""), stopped);
+        return matches(GameFiles.target(target.directory(), name), release.hash(), stopped);
     }
 
     private static boolean matches(Path file, String hash, java.util.function.BooleanSupplier stopped) throws IOException {

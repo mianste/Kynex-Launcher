@@ -343,9 +343,11 @@ public final class JavaDesktop {
                                         default -> installer.install(root.toRealPath(), install, mirror, task);
                                     };
                                     task.finish(text(value, "name", text(value, "filename", text(value, "path", ""))), null);
-                                    if ("update_mods".equals(action) || "import_pack".equals(action) || "install_project".equals(action)) {
+                                    if ("update_mods".equals(action) || "import_pack".equals(action) || "install_project".equals(action)
+                                            || "install".equals(action) && java.util.Set.of("fabric", "quilt").contains(text(value, "loader", ""))) {
                                         JsonObject scan = install.deepCopy();
-                                        if (text(scan, "id", "").isEmpty() && value.has("id")) scan.add("id", value.get("id"));
+                                        if (value.has("id")) scan.add("id", value.get("id"));
+                                        if (!scan.has("curseforgeKey")) scan.addProperty("curseforgeKey", text(object(scan.get("settings")), "curseforgeKey", ""));
                                         scan.addProperty("force", true);
                                         if (!text(scan, "id", "").isEmpty()) scheduleModScan(root.toRealPath(), scan, backgroundScans, browser, frontend, display);
                                     }
@@ -592,6 +594,7 @@ public final class JavaDesktop {
             case "resource_requirements" -> projects.requirements(selectedRoot(payload), dataRoot, payload);
             case "project_dependencies" -> projects.curseDependencies(selectedRoot(payload), dataRoot, payload);
             case "resources" -> localResources.list(selectedRoot(payload), dataRoot, payload);
+            case "fabric_resources" -> LocalGameFiles.fabricResources(selectedRoot(payload), payload);
             case "resource_artwork" -> installedArtwork.lookup(selectedRoot(payload), dataRoot, payload);
             case "map_world_covers" -> WorldCovers.lookup(selectedRoot(payload), dataRoot, payload, resources, resourceVersions);
             case "resource_move" -> localResources.movePack(selectedRoot(payload), dataRoot, payload);
